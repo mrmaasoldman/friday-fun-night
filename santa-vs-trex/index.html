@@ -119,6 +119,11 @@ td.sv{text-align:left;color:var(--tan)}td.rv{text-align:right;color:var(--tan)}
 .gm p{margin:0 auto 18px;color:var(--tan);max-width:34ch}
 .gm .btn{font-size:21px;padding:0 24px}
 @media(max-width:700px){.games{grid-template-columns:1fr}}
+.visit{margin:4px auto 10px}
+.visit .tune{margin:0;font:400 clamp(30px,5.4vw,56px)/1.05 "Alfa Slab One",Georgia,serif;text-transform:uppercase;color:var(--cream)}
+.visit .tune b{font-weight:400;color:#ff6a5a}
+.visit .addr{margin:6px 0 0;font:500 clamp(17px,2.2vw,24px) Oswald,Impact,sans-serif;letter-spacing:1.5px;text-transform:uppercase;color:var(--tan)}
+.visit .addr a{color:var(--cream);text-decoration-color:var(--red);text-underline-offset:4px;white-space:nowrap}
 footer{padding:22px 16px;text-align:center;font:500 15px Oswald,Impact,sans-serif;letter-spacing:2px;text-transform:uppercase;color:var(--tan2)}
 .bar{position:fixed;left:0;right:0;bottom:0;z-index:50;display:flex;align-items:center;gap:14px;padding:10px max(3vw,12px);background:var(--soot);color:var(--cream);border-top:4px solid var(--red)}
 .pb{flex:none;display:grid;place-items:center;width:48px;height:48px;border-radius:50%;border:0;background:var(--red);cursor:pointer}
@@ -150,6 +155,10 @@ footer{padding:22px 16px;text-align:center;font:500 15px Oswald,Impact,sans-seri
   <div class="under">
     <p class="second">The Second Greatest Story Ever Told</p>
     <h2 class="worn">The Naughty List Grudge Match</h2>
+    <div class="visit">
+      <p class="tune">Tune in to <b>98.7 FM</b></p>
+      <p class="addr">when you visit us at <a href="https://maps.apple.com/?q=3025+N+205th+St,+Elkhorn,+NE" target="_blank" rel="noopener">3025 N 205th Street, Elkhorn, NE</a></p>
+    </div>
     <div class="billline"><span>Live in our front yard</span><svg class="star"><use href="#st"/></svg><span>Every night in December</span><svg class="star"><use href="#st"/></svg><span>Rain or snow</span></div>
     <button class="play" type="button" data-play><i><svg viewBox="0 0 16 16"><path d="M3 1 L14 8 L3 15Z" fill="#f2e3bd"/></svg></i><span data-label>Play the yard song</span></button>
     <p class="sub">This is the song playing outside.</p>
@@ -247,7 +256,7 @@ footer{padding:22px 16px;text-align:center;font:500 15px Oswald,Impact,sans-seri
   </div>
 </section>
 
-<footer>Santa vs. T-Rex ★ Story and song by Mr. Maas ★ Merry Christmas from our yard to yours</footer>
+<footer>Santa vs. T-Rex ★ Story and song by Mr. Maas ★ 3025 N 205th Street, Elkhorn, NE ★ 98.7 FM ★ Merry Christmas from our yard to yours</footer>
 
 <div class="bar" role="region" aria-label="Song player">
   <button class="pb" type="button" id="pb" aria-label="Play"><svg viewBox="0 0 16 16" id="pbIcon"><path d="M3 1 L14 8 L3 15Z" fill="#f2e3bd"/></svg></button>
