@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Santa vs. T-Rex Player</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Yard Show">
+<meta name="theme-color" content="#a6261c">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Oswald:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: the ring announcer's booth: one big button, no fuss, works in the dark on a phone
+   IDEA: an old fight-night jukebox for the yard
+   PICTURE: Santa and T-Rex faces squared off over a giant play button
+   COLOUR and TYPE: soot black, aged tan, fight red, cream; Alfa Slab One + Oswald (matches the yard website)
+   LAYOUT: one column: faces, now playing, big controls, track list, repeat switch */
+:root{color-scheme:dark;--soot:#1c1713;--soot2:#26201a;--tan:#e6d3a9;--tan2:#cdb27c;--red:#a6261c;--cream:#f2e3bd}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:radial-gradient(700px 400px at 50% 0,#3a2e22,transparent),var(--soot);color:var(--cream);font:16px/1.5 Oswald,Impact,sans-serif;letter-spacing:.5px;overflow-x:clip}
+main{max-width:520px;margin:0 auto;padding:16px 16px 28px}
+.banner{background:var(--red);border-top:3px solid var(--tan2);border-bottom:3px solid var(--tan2);text-align:center;font:700 15px Oswald,Impact,sans-serif;letter-spacing:3px;text-transform:uppercase;padding:6px 8px;margin:0 -16px 16px}
+.faces{position:relative;display:grid;grid-template-columns:1fr 1fr;gap:6px;border:4px solid var(--tan);background:var(--tan)}
+.faces img{display:block;width:100%;aspect-ratio:1;object-fit:cover}
+.faces .vs{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:58px;height:58px;border-radius:50%;background:var(--red);border:3px solid var(--tan);display:grid;place-items:center;font:400 20px "Alfa Slab One",Georgia,serif}
+h1{font:400 clamp(30px,8vw,40px)/1.05 "Alfa Slab One",Georgia,serif;text-transform:uppercase;text-align:center;margin:16px 0 2px}
+.now{text-align:center;color:var(--tan);font-size:17px;text-transform:uppercase;letter-spacing:2px;min-height:26px}
+.bar{margin:14px 0 2px}
+input[type=range]{width:100%;accent-color:var(--red);height:32px}
+.times{display:flex;justify-content:space-between;font-size:14px;color:var(--tan2);font-variant-numeric:tabular-nums}
+.ctrls{display:flex;align-items:center;justify-content:center;gap:22px;margin:8px 0 18px}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+button:focus-visible{outline:3px solid var(--cream);outline-offset:3px}
+.skip{width:56px;height:56px;border-radius:50%;border:2px solid var(--tan2);display:grid;place-items:center}
+.skip svg{width:22px;height:22px;fill:var(--cream)}
+.big{width:104px;height:104px;border-radius:50%;background:var(--red);border:4px solid var(--cream);display:grid;place-items:center;box-shadow:0 10px 30px rgba(166,38,28,.45)}
+.big svg{width:40px;height:40px;fill:var(--cream)}
+.list{list-style:none;margin:0;padding:0;border-top:2px solid var(--tan2)}
+.list li{border-bottom:1px solid #3a3026}
+.list button{width:100%;display:grid;grid-template-columns:34px minmax(0,1fr) auto;align-items:center;gap:10px;padding:14px 6px;text-align:left;min-height:60px}
+.list .n{font:400 18px "Alfa Slab One",Georgia,serif;color:var(--tan2)}
+.list .t{font-size:18px;text-transform:uppercase;letter-spacing:1px;line-height:1.2}
+.list .t small{display:block;font-size:13px;color:var(--tan2);letter-spacing:1px}
+.list .d{font-size:14px;color:var(--tan2);font-variant-numeric:tabular-nums}
+.list li.on button{background:var(--soot2)}
+.list li.on .n,.list li.on .t{color:var(--cream)}
+.list li.on .n{color:#ff6a5a}
+.opts{display:flex;justify-content:center;gap:10px;margin-top:18px;flex-wrap:wrap}
+.tog{min-height:48px;padding:0 18px;border:2px solid var(--tan2);font-size:16px;letter-spacing:2px;text-transform:uppercase;color:var(--tan)}
+.tog[aria-pressed=true]{background:var(--tan);color:var(--soot);border-color:var(--tan)}
+.off{text-align:center;margin:14px 0 0;font-size:15px;letter-spacing:1px;text-transform:uppercase;color:var(--tan)}
+.off.ok{color:#9fd47a}
+.tip{text-align:center;color:var(--tan2);font-size:14px;margin:16px 0 0;letter-spacing:.5px}
+</style>
+</head>
+<body>
+<main>
+  <div class="banner">★ Santa vs. T-Rex · Yard Show ★</div>
+  <div class="faces"><img src="santa-face.jpg" alt="Santa with his boxing gloves up"><img src="trex-face.jpg" alt="T-Rex roaring in boxing gloves"><span class="vs">VS</span></div>
+  <h1 id="title">Ready to rumble</h1>
+  <div class="now" id="now">Press play to start the show</div>
+  <div class="bar"><input type="range" id="seek" min="0" max="100" step="0.1" value="0" aria-label="Position in track"><div class="times"><span id="cur">0:00</span><span id="dur">0:00</span></div></div>
+  <div class="ctrls">
+    <button class="skip" id="prev" type="button" aria-label="Previous track"><svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
+    <button class="big" id="play" type="button" aria-label="Play"><svg viewBox="0 0 24 24" id="pi"><path d="M7 4l14 8-14 8z"/></svg></button>
+    <button class="skip" id="next" type="button" aria-label="Next track"><svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
+  </div>
+  <ul class="list" id="list"></ul>
+  <div class="opts">
+    <button class="tog" id="rep" type="button" aria-pressed="true">Repeat show: On</button>
+    <button class="tog" id="restart" type="button" aria-pressed="false">Start over</button>
+  </div>
+  <p class="off" id="off">Saving for offline use...</p>
+  <p class="tip">Plays the intro, then the song, then starts again. Keep this page open with your phone connected to the speaker. On iPhone, tap Share, then Add to Home Screen, to get it as an app that works without internet.</p>
+</main>
+<audio id="a" preload="auto"></audio>
+<script>
+{
+const TR=[
+  {src:'intro.mp3',name:'The Announcement',sub:'Epic intro',len:22},
+  {src:'song.mp3',name:'Every December, When the North Wind Flex',sub:'The yard song',len:170}
+];
+const $=id=>document.getElementById(id),a=$('a');
+const fmt=s=>{s=Math.max(0,s|0);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
+const PLAY='<path d="M7 4l14 8-14 8z"/>',PAUSE='<path d="M6 4h4v16H6zM14 4h4v16h-4z"/>';
+let i=0,rep=true,started=false,drag=false;
+$('list').innerHTML=TR.map((t,k)=>`<li id="li${k}"><button type="button" data-k="${k}"><span class="n">${k+1}</span><span class="t">${t.name}<small>${t.sub}</small></span><span class="d">${fmt(t.len)}</span></button></li>`).join('');
+function load(k,autoplay){i=(k+TR.length)%TR.length;a.src=TR[i].src;started=true;
+  $('title').textContent=TR[i].name;$('now').textContent=`Now playing · ${i+1} of ${TR.length} · ${TR[i].sub}`;
+  TR.forEach((_,j)=>$('li'+j).classList.toggle('on',j===i));
+  if('mediaSession' in navigator){try{navigator.mediaSession.metadata=new MediaMetadata({title:TR[i].name,artist:'Santa vs. T-Rex',album:'Yard Show'})}catch(e){}}
+  if(autoplay)play()}
+function play(){try{const p=a.play();if(p&&p.catch)p.catch(()=>{$('now').textContent='Tap play to start'})}catch(e){}}
+function toggle(){if(!started){load(0,true);return}a.paused?play():a.pause()}
+function ui(){const on=!a.paused;$('pi').innerHTML=on?PAUSE:PLAY;$('play').setAttribute('aria-label',on?'Pause':'Play')}
+$('play').addEventListener('click',toggle);
+$('next').addEventListener('click',()=>load(i+1,true));
+$('prev').addEventListener('click',()=>{if(a.currentTime>3){a.currentTime=0;play()}else load(i-1,true)});
+$('list').addEventListener('click',e=>{const b=e.target.closest('button');if(b)load(+b.dataset.k,true)});
+$('restart').addEventListener('click',()=>load(0,true));
+$('rep').addEventListener('click',()=>{rep=!rep;$('rep').setAttribute('aria-pressed',rep);$('rep').textContent='Repeat show: '+(rep?'On':'Off')});
+a.addEventListener('play',ui);a.addEventListener('pause',ui);
+a.addEventListener('ended',()=>{if(i<TR.length-1)load(i+1,true);else if(rep)load(0,true);else{ui();$('now').textContent='Show over · press play to go again';started=false}});
+a.addEventListener('loadedmetadata',()=>{$('seek').max=a.duration||100;$('dur').textContent=fmt(a.duration)});
+a.addEventListener('timeupdate',()=>{if(!drag)$('seek').value=a.currentTime;$('cur').textContent=fmt(a.currentTime)});
+$('seek').addEventListener('input',()=>{drag=true;$('cur').textContent=fmt(+$('seek').value)});
+$('seek').addEventListener('change',()=>{try{a.currentTime=+$('seek').value}catch(e){}drag=false});
+if('mediaSession' in navigator){try{
+  navigator.mediaSession.setActionHandler('play',()=>toggle());navigator.mediaSession.setActionHandler('pause',()=>a.pause());
+  navigator.mediaSession.setActionHandler('nexttrack',()=>load(i+1,true));navigator.mediaSession.setActionHandler('previoustrack',()=>load(i-1,true));
+}catch(e){}}
+$('dur').textContent=fmt(TR[0].len);
+TR.forEach((_,j)=>$('li'+j).classList.toggle('on',j===0));
+}
+</script>
+<script>
+{
+const off=document.getElementById('off');
+const done=()=>{off.textContent='✓ Saved. Works offline';off.classList.add('ok')};
+if('serviceWorker' in navigator&&location.protocol!=='file:'){
+  navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(async()=>{
+    try{const c=await caches.open('yard-show-v1');const k=await c.keys();if(k.length>=4)done();else setTimeout(async()=>{const k2=await (await caches.open('yard-show-v1')).keys();k2.length>=4?done():off.textContent='Offline save still loading. Keep this page open a moment'},4000)}catch(e){off.textContent='Offline saving is not available here'}
+  }).catch(()=>{off.textContent='Offline saving is not available here'});
+}else off.textContent='Offline saving is not available here';
+}
+</script>
+</body>
+</html>
