@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>Party Line</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bungee&family=Rubik:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: loud late-night party game, a TV show on a phone line
+   IDEA: an old rotary phone switchboard: chunky buttons, cords, a big glowing room code
+   PICTURE: the host screen itself, huge prompt card on a red field; phones are one-big-button controllers
+   COLOUR and TYPE: cherry red field, sunflower yellow, black ink, white cards; Bungee titles + Rubik
+   LAYOUT: one full-screen stage per phase; phone stacks to a single thumb column */
+:root{color-scheme:light dark;--bg:#c8102e;--deep:#7d0a1d;--sun:#ffd23f;--ink:#160b0d;--card:#fff8ec;--mint:#3ddc97;--sky:#5bc0eb}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:radial-gradient(120% 90% at 50% 0%,#e3263f 0%,var(--bg) 45%,var(--deep) 100%) fixed;color:#fff;font:17px/1.5 Rubik,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+h1,h2,h3,.bung{font-family:Bungee,Impact,sans-serif;font-weight:400;line-height:1.05;margin:0;text-wrap:balance}
+button{font:600 18px Rubik,system-ui,sans-serif;min-height:48px;border:0;border-radius:14px;padding:10px 20px;cursor:pointer;background:var(--sun);color:var(--ink);box-shadow:0 5px 0 #b8901a;transition:transform .08s}
+button:active{transform:translateY(3px);box-shadow:0 2px 0 #b8901a}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #fff;outline-offset:3px}
+button.ghost{background:transparent;color:#fff;box-shadow:inset 0 0 0 2px #ffffff88}
+button:disabled{opacity:.45;cursor:default}
+input,textarea{font:16px Rubik,system-ui,sans-serif;width:100%;border:0;border-radius:14px;padding:14px;background:var(--card);color:var(--ink)}
+.hide{display:none!important}
+.wrap{max-width:1240px;margin:0 auto;padding:clamp(18px,3vw,40px) max(4vw,16px);min-height:100%}
+.card{background:var(--card);color:var(--ink);border-radius:22px;padding:clamp(18px,3vw,34px);box-shadow:0 10px 0 #0003}
+.muted{opacity:.8}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+</head>
+<body>
+
+<style>
+#home{display:grid;place-items:center;min-height:100vh;text-align:center}
+.logo{font-size:clamp(46px,10vw,108px);color:var(--sun);text-shadow:0 6px 0 var(--deep)}
+.phone{width:min(240px,50vw);margin:8px auto 16px;display:block}
+.choose{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:18px;margin-top:22px;max-width:640px}
+.choose .card{text-align:left}
+.choose h3{font-size:22px;margin-bottom:6px}
+.choose p{margin:0 0 14px}
+</style>
+<section id="home" class="wrap">
+  <div>
+    <svg class="phone" viewBox="0 0 240 150" aria-hidden="true">
+      <path d="M30 70 Q20 20 120 18 Q220 20 210 70 L182 74 Q176 46 120 46 Q64 46 58 74 Z" fill="#160b0d"/>
+      <rect x="44" y="70" width="152" height="70" rx="22" fill="#ffd23f"/>
+      <circle cx="120" cy="104" r="28" fill="#fff8ec"/>
+      <g fill="#160b0d"><circle cx="120" cy="84" r="4"/><circle cx="138" cy="91" r="4"/><circle cx="141" cy="109" r="4"/><circle cx="128" cy="123" r="4"/><circle cx="110" cy="124" r="4"/><circle cx="99" cy="110" r="4"/><circle cx="102" cy="91" r="4"/></g>
+      <circle cx="120" cy="104" r="9" fill="#c8102e"/>
+    </svg>
+    <h1 class="logo">Party Line</h1>
+    <p style="font-size:19px;margin:10px 0 0">One screen on the TV. Everyone plays from their phone.</p>
+    <div class="choose">
+      <div class="card"><h3>Host on the TV</h3><p>Open this on the big screen. You get a room code to share.</p><button id="btnHost">Start a room</button></div>
+      <div class="card"><h3>Join on a phone</h3><p>Type the code from the TV and your name.</p><button id="btnJoin">Join a room</button></div>
+    </div>
+    <p class="muted" style="margin-top:14px">Everyone needs to be on the internet. Phones don't have to be on the same Wi-Fi.</p>
+    <p id="homeMsg" class="muted" style="margin-top:18px"></p>
+  </div>
+</section>
+
+<style>
+#host{min-height:100vh;display:flex;flex-direction:column;gap:18px}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:14px;justify-content:space-between}
+.code{background:var(--ink);color:var(--sun);border-radius:18px;padding:10px 20px;display:flex;gap:14px;align-items:baseline}
+.code b{font-family:Bungee,Impact,sans-serif;font-size:clamp(34px,5vw,56px);letter-spacing:.12em;font-weight:400}
+.timer{font-family:Bungee,Impact,sans-serif;font-size:clamp(34px,5vw,56px);color:var(--sun);min-width:2.5ch;text-align:right}
+.stage{flex:1;display:flex;flex-direction:column;gap:20px}
+.games{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:18px}
+.game{cursor:pointer;border:4px solid transparent}
+.game.on{border-color:var(--sun);transform:rotate(-1deg)}
+.game h3{font-size:clamp(24px,3vw,34px);margin:8px 0}
+.game svg{width:100%;height:120px}
+.roster{display:flex;flex-wrap:wrap;gap:12px}
+.chip{display:flex;align-items:center;gap:10px;background:#0003;border-radius:999px;padding:6px 16px 6px 6px;font-weight:600;font-size:20px}
+.chip i{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-style:normal;color:var(--ink);font-weight:800}
+.chip.done{background:var(--mint);color:var(--ink)}
+.chip small{font-weight:400;opacity:.8}
+.big{font-size:clamp(26px,3.6vw,46px)}
+.caller{display:grid;grid-template-columns:auto minmax(0,1fr);gap:22px;align-items:center}
+.caller svg{width:clamp(90px,12vw,150px)}
+.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:16px}
+.opt{font-size:clamp(19px,2vw,25px);position:relative}
+.opt .who{display:block;margin-top:12px;font-size:16px;font-weight:600;color:var(--bg)}
+.opt.win{outline:6px solid var(--sun);transform:scale(1.02)}
+.votes{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.votes span{background:var(--ink);color:#fff;border-radius:999px;padding:2px 10px;font-size:14px}
+.board{display:grid;gap:10px;max-width:760px}
+.row{display:grid;grid-template-columns:3ch minmax(0,1fr) auto;gap:14px;align-items:center;background:#0003;border-radius:16px;padding:10px 16px;font-size:22px;font-weight:600}
+.row.first{background:var(--sun);color:var(--ink)}
+.chain{display:flex;gap:18px;overflow-x:auto;scroll-snap-type:x mandatory;padding:6px 2px 18px}
+.link{flex:0 0 min(78vw,360px);scroll-snap-align:start;animation:pop .35s ease-out both}
+.link .by{font-size:15px;font-weight:600;color:var(--bg);margin-bottom:8px}
+.link img{width:100%;aspect-ratio:1;border-radius:12px;background:#fff;display:block}
+.link .txt{font-size:clamp(22px,2.6vw,30px);font-weight:800;line-height:1.2}
+.blank{aspect-ratio:1;display:grid;place-items:center;font-size:20px;border-radius:12px;background:#eee}
+@keyframes pop{from{opacity:0;transform:translateY(16px) scale(.96)}}
+.actions{display:flex;flex-wrap:wrap;gap:12px}
+</style>
+<section id="host" class="wrap hide">
+  <div class="bar">
+    <div class="code"><span>Room</span><b id="hCode">----</b></div>
+    <div id="hPhase" class="bung" style="font-size:22px"></div>
+    <div class="timer" id="hTimer"></div>
+  </div>
+  <div class="stage" id="hStage"></div>
+  <div class="roster" id="hRoster"></div>
+</section>
+
+<style>
+#player{max-width:520px;margin:0 auto;min-height:100vh;display:flex;flex-direction:column;gap:16px;padding:16px max(16px,env(safe-area-inset-left)) 28px}
+.me{display:flex;justify-content:space-between;align-items:center;font-weight:600}
+.pstage{display:flex;flex-direction:column;gap:14px}
+.pstage h2{font-size:26px}
+.pstage .card p{margin:0}
+.vote{text-align:left;background:var(--card);color:var(--ink);box-shadow:0 5px 0 #0003;font-weight:600;line-height:1.35;padding:16px}
+.vote.picked{background:var(--sun)}
+.pad{background:#fff;border-radius:16px;touch-action:none;width:100%;aspect-ratio:1;display:block;box-shadow:0 6px 0 #0003}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.sw{width:44px;height:44px;min-height:44px;border-radius:50%;padding:0;box-shadow:0 3px 0 #0004}
+.sw.on{outline:4px solid #fff;outline-offset:2px}
+.tools button.small{min-height:44px;padding:6px 14px;font-size:16px}
+.refimg{width:100%;aspect-ratio:1;border-radius:16px;background:#fff;display:block}
+.count{font-size:14px;text-align:right;opacity:.8}
+</style>
+<section id="player" class="hide">
+  <div class="me"><span id="pName"></span><span id="pInfo"></span></div>
+  <div class="pstage" id="pStage"></div>
+</section>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+const COLORS=['#ffd23f','#3ddc97','#5bc0eb','#ff8fab','#c3a6ff','#ff9f1c','#a3e635','#f472b6','#67e8f9','#fca5a5'];
+const store={get(k){try{return sessionStorage.getItem(k)}catch(e){return null}},set(k,v){try{sessionStorage.setItem(k,v)}catch(e){}}};
+
+const CALLERS=[
+ ["Gary from Toledo","My neighbor's rooster crows at 3 a.m. every single night."],
+ ["Denise, age 52","I accidentally replied-all to the whole company with a picture of my foot."],
+ ["Trevor","My goldfish seems bored. How do I entertain him?"],
+ ["Lorna","I said 'you too' when the waiter told me to enjoy my meal. I can never go back."],
+ ["Big Mike","I'm running a marathon tomorrow and I've never run before."],
+ ["Priya","My roommate keeps eating my leftovers and labeling doesn't work."],
+ ["Hank","I locked my keys in my car. The car is running. I am inside the car."],
+ ["Shelby","My kid asked me why the sky is blue and I panicked and said 'because.'"],
+ ["Doug","I have a job interview in an hour and I just dyed my hair green by accident."],
+ ["Marla","A raccoon has moved into my attic and I think he's charging rent to other raccoons."],
+ ["Kevin","I told my date I speak fluent French. I do not speak French. She's French."],
+ ["Rosa","My smart fridge keeps ordering pickles. So many pickles."],
+ ["Clint","I'm stuck in a revolving door. I've been going around for twenty minutes."],
+ ["Agnes, 81","My grandson set up my phone and now it only speaks Italian."],
+ ["Tyler","I'm hosting Thanksgiving and just realized I've never cooked anything."],
+ ["Wendy","My cat knocked my wedding ring down the drain and then looked at me."],
+ ["Phil","I wore socks with sandals to a fancy wedding. Everyone noticed."],
+ ["Jasmine","I sneezed during a moment of silence at a funeral. A big one."],
+ ["Ray","My GPS has been telling me to turn left for six hours."],
+ ["Bev","Someone keeps leaving one single shoe on my porch every morning."],
+ ["Nate","I started a group chat and everyone left. Including me, by accident."],
+ ["Carol","My husband snores so loud the dog sleeps in the car."],
+ ["Ricky","I bet my whole lunch that I could eat 40 hot dogs. It is now lunch."],
+ ["Pam","I can't stop waving at people who were waving at someone behind me."],
+ ["Stu","My boss wants a 'quick call' at 4:55 on Friday."],
+ ["Tammy","There's a bee in my car and I'm on the highway."],
+ ["Leon","I got a tattoo of my girlfriend's name. We broke up in the parking lot."],
+ ["Opal","My parrot learned my password and now he won't stop yelling it."],
+ ["Dale","I've been pronouncing 'quinoa' wrong for ten years and nobody told me."],
+ ["Gina","I was asked to give a toast and I have absolutely nothing to say."]
+];
+const PHRASES=["a cat running for president","grandma on a jet ski","the moon eating spaghetti","a shark at the dentist","a snowman in the desert","a dog driving a bus","an angry cupcake","a ghost doing laundry","a giraffe in an elevator","pirates at the mall","a robot learning to dance","a sneaky banana","a cowboy riding a chicken","a volcano with a cold","a wizard stuck in traffic","a penguin on vacation","a haunted toaster","a horse playing piano","a frog wedding","a tiny king with a giant crown","an octopus doing homework","a pizza delivery to space","a nervous tornado","a llama at a job interview","a melting clock in a bakery","a dinosaur at a birthday party","a squirrel with a jetpack","a cloud that won't stop crying","the world's strongest baby","a lighthouse in love"];
+
+/* ---------- shared room wiring ---------- */
+let sub=null, tts=null;
+/* PeerJS: the TV is the hub; phones connect straight to it */
+function makePeer(id){return new Promise((res,rej)=>{const pr=id?new Peer(id):new Peer();
+  const to=setTimeout(()=>rej(new Error('timed out')),15000);
+  pr.on('open',()=>{clearTimeout(to);res(pr)});pr.on('error',e=>{clearTimeout(to);rej(new Error(e.type==='unavailable-id'?'that code is busy, try again':e.type==='peer-unavailable'?'no room with that code':(e.message||e.type)))})})}
+async function connectHost(code){
+  const peer=await makePeer('partyline-'+code);
+  const conns=new Map(),pres=new Map(),handlers={};let peersFn=()=>{};
+  const fire=()=>peersFn([...pres.values()]);
+  peer.on('connection',c=>{c.on('open',()=>conns.set(c.peer,c));
+    c.on('data',m=>{if(m&&m.t==='presence'){pres.set(c.peer,m.s);fire()}});
+    c.on('close',()=>{conns.delete(c.peer);pres.delete(c.peer);fire()})});
+  sub={emit(topic,data){for(const c of conns.values())try{c.send({t:'emit',topic,data})}catch(e){}},
+    on(t,f){handlers[t]=f},presence(){},onPeers(f){peersFn=f}};
+  return sub;
+}
+async function connectPlayer(code){
+  const peer=await makePeer(null);const handlers={};let last=null,conn=null;
+  const dial=()=>new Promise((res,rej)=>{const c=peer.connect('partyline-'+code,{reliable:true});
+    const to=setTimeout(()=>rej(new Error('no room with that code')),12000);
+    c.on('open',()=>{clearTimeout(to);conn=c;if(last)c.send({t:'presence',s:last});res()});
+    c.on('data',m=>{if(m&&m.t==='emit'&&handlers[m.topic])handlers[m.topic](m.data)});
+    c.on('close',()=>{conn=null;setTimeout(()=>dial().catch(()=>{}),2000)})});
+  peer.on('error',e=>{if(e.type==='peer-unavailable'&&!conn){}});
+  await dial();
+  sub={emit(){},on(t,f){handlers[t]=f},presence(s){last=s;if(conn)conn.send({t:'presence',s})},onPeers(){}};
+  return sub;
+}
+const unwrap=m=>m&&m.__pp?m:(m&&m.data&&m.data.__pp?m.data:null);
+const peerState=p=>p;
+
+$('#btnHost').onclick=startHost;
+$('#btnJoin').onclick=showJoin;
+
+/* =================== HOST =================== */
+let H=null;
+async function startHost(){
+  $('#btnHost').disabled=true;$('#homeMsg').textContent='Opening the line…';
+  const code=Array.from({length:4},()=>'ABCDEFGHJKLMNPQRSTUVWXYZ'[Math.random()*24|0]).join('');
+  try{await connectHost(code)}catch(e){$('#homeMsg').textContent='Could not open a room: '+(e.message||e);$('#btnHost').disabled=false;return}
+  tts=window.speechSynthesis||null;
+  H={code,game:'hotline',phase:'lobby',players:[],subs:{},endsAt:0,round:0};
+  try{sub.presence({host:true})}catch(e){}
+  sub.onPeers(peers=>{
+    const now=[];
+    for(const p of peers||[]){const s=peerState(p);if(!s||!s.pid||!s.name)continue;now.push(s);
+      if(s.sub&&s.sub.key){(H.subs[s.sub.key]||={})[s.pid]=s.sub.val}}
+    for(const s of now){let pl=H.players.find(x=>x.pid===s.pid);
+      if(!pl&&H.phase==='lobby'){H.players.push({pid:s.pid,name:String(s.name).slice(0,14),color:COLORS[H.players.length%COLORS.length],score:0})}
+      else if(pl)pl.name=String(s.name).slice(0,14)}
+    H.online=new Set(now.map(s=>s.pid));
+    checkDone();renderHost();
+  });
+  $('#home').classList.add('hide');$('#host').classList.remove('hide');
+  $('#hCode').textContent=code;
+  setInterval(()=>{broadcast();resendTasks()},1500);
+  setInterval(tick,250);
+  renderHost();
+}
+function say(text,voice){if(!tts)return;try{tts.cancel();const u=new SpeechSynthesisUtterance(text);if(voice==='glassy'){u.pitch=1.4;u.rate=1.05}tts.speak(u)}catch(e){}}
+function broadcast(){
+  if(!sub)return;
+  const s={__pp:1,code:H.code,game:H.game,phase:H.phase,round:H.round,total:H.total,endsAt:H.endsAt,key:H.key||'',
+    players:H.players.map(p=>({pid:p.pid,name:p.name,color:p.color,score:p.score}))};
+  if(H.phase==='write')s.caller=H.caller;
+  if(H.phase==='vote')s.options=H.options.map(o=>({id:o.id,text:o.text,o:o.pid}));
+  try{sub.emit('state',s)}catch(e){}
+}
+function setPhase(phase,secs,key){H.phase=phase;H.key=key||'';H.endsAt=secs?Date.now()+secs*1000:0;broadcast();renderHost()}
+function tick(){
+  if(!H)return;
+  const t=$('#hTimer');
+  if(H.endsAt){const left=Math.max(0,Math.ceil((H.endsAt-Date.now())/1000));t.textContent=left;if(left<=0){H.endsAt=0;advance()}}
+  else t.textContent='';
+}
+function submitted(key){return H.subs[key]||{}}
+function checkDone(){
+  if(!H.key||!H.endsAt)return;
+  const got=submitted(H.key);
+  const need=H.players.filter(p=>H.online?.has(p.pid));
+  if(need.length&&need.every(p=>got[p.pid]!=null))setTimeout(()=>{if(H.endsAt)H.endsAt=Date.now()+1200},0);
+}
+function advance(){
+  if(H.game==='hotline'){
+    if(H.phase==='write')hotVote();
+    else if(H.phase==='vote')hotResults();
+  }else{
+    if(H.phase==='dwrite'||H.phase==='ddraw'||H.phase==='dguess')doodleCollect();
+  }
+}
+function startGame(){
+  if(H.players.length<(H.game==='doodle'?3:2)){return}
+  H.players.forEach(p=>p.score=0);H.subs={};H.round=0;
+  if(H.game==='hotline'){H.total=Math.min(5,Math.max(3,H.players.length>6?3:4));H.deck=shuffle(CALLERS);hotWrite()}
+  else doodleStart();
+}
+
+/* ---- Worst Advice Hotline ---- */
+function hotWrite(){
+  H.round++;const [name,problem]=H.deck[(H.round-1)%H.deck.length];H.caller={name,problem};
+  setPhase('write',75,'a'+H.round);
+  say(`Ring ring! You're on the Worst Advice Hotline. Caller, go ahead. ... Hi, it's ${name}. ${problem} What should I do?`,'glassy');
+}
+function hotVote(){
+  const got=submitted('a'+H.round);
+  H.options=shuffle(H.players.filter(p=>got[p.pid]&&String(got[p.pid]).trim()).map((p,i)=>({id:'o'+i+p.pid.slice(0,3),pid:p.pid,text:String(got[p.pid]).slice(0,160)})));
+  if(H.options.length<2){H.options.push({id:'house',pid:'house',text:'Have you tried yelling at it?'})}
+  setPhase('vote',30,'v'+H.round);
+  say('The advice is in. Vote for the worst. I mean the best. The worst.');
+}
+function hotResults(){
+  const votes=submitted('v'+H.round);const tally={};
+  for(const [pid,oid] of Object.entries(votes)){const o=H.options.find(x=>x.id===oid);if(o&&o.pid!==pid)(tally[oid]||=[]).push(pid)}
+  let best=0;for(const o of H.options){o.votes=tally[o.id]||[];best=Math.max(best,o.votes.length)}
+  H.winners=H.options.filter(o=>best>0&&o.votes.length===best);
+  for(const o of H.options){const pl=H.players.find(p=>p.pid===o.pid);if(pl)pl.score+=o.votes.length*100}
+  for(const w of H.winners)for(const v of w.votes){const pl=H.players.find(p=>p.pid===v);if(pl)pl.score+=50}
+  setPhase('results',0);
+  const w=H.winners[0];
+  if(w){const who=H.players.find(p=>p.pid===w.pid);say(`${H.caller.name}, here's your advice: ${w.text}. ... Thanks, ${who?who.name:'the house'}. That was terrible.`)}
+}
+function hotNext(){if(H.round>=H.total){setPhase('final',0);say('That is all the calls tonight. Please do not follow any of this advice.')}else hotWrite()}
+
+/* ---- Doodle Telephone ---- */
+function doodleStart(){
+  H.order=H.players.map(p=>p.pid);const N=H.order.length;
+  H.steps=Math.min(7,N%2?N:N-1);H.step=0;
+  H.chains=H.order.map(pid=>({owner:pid,items:[]}));
+  doodleStep();
+}
+function doodleKind(s){return s===0?'write':(s%2?'draw':'guess')}
+function doodleStep(){
+  const N=H.order.length,s=H.step,kind=doodleKind(s);
+  H.tasks={};
+  H.order.forEach((pid,i)=>{const c=H.chains[(i-s+N*10)%N];const prev=c.items[c.items.length-1];
+    H.tasks[pid]={__pp:1,to:pid,key:'d'+s,kind,step:s,steps:H.steps,
+      text:kind==='draw'?(prev?prev.val:''):'',img:kind==='guess'?(prev?prev.val:null):null,
+      suggest:kind==='write'?shuffle(PHRASES).slice(0,3):null}});
+  H.round=s+1;H.total=H.steps;
+  setPhase(kind==='write'?'dwrite':kind==='draw'?'ddraw':'dguess',kind==='write'?45:kind==='draw'?80:40,'d'+s);
+  for(const t of Object.values(H.tasks))try{sub.emit('task',t)}catch(e){}
+  if(s===0)say('Doodle Telephone! Everybody write something for the next person to draw.');
+}
+function resendTasks(){
+  if(!H||!H.tasks||!H.key||!H.key.startsWith('d')||!H.endsAt)return;
+  const got=submitted(H.key);
+  for(const t of Object.values(H.tasks))if(t.key===H.key&&got[t.to]==null)try{sub.emit('task',t)}catch(e){}
+}
+function doodleCollect(){
+  const N=H.order.length,s=H.step,kind=doodleKind(s),got=submitted('d'+s);
+  H.order.forEach((pid,i)=>{const c=H.chains[(i-s+N*10)%N];let v=got[pid];
+    if(v==null||v==='')v=kind==='draw'?null:(kind==='write'?shuffle(PHRASES)[0]:'???');
+    c.items.push({pid,kind,val:v})});
+  H.tasks=null;H.step++;
+  if(H.step<H.steps)doodleStep();
+  else{H.reveal={c:0,i:0};setPhase('reveal',0);say("Time to see how badly that went.")}
+}
+function revealNext(){
+  const r=H.reveal,c=H.chains[r.c];
+  if(r.i<c.items.length-1){r.i++;const it=c.items[r.i];if(it.kind!=='draw')say(it.val)}
+  else if(r.c<H.chains.length-1){r.c++;r.i=0;say('Next chain. It started as: '+H.chains[r.c].items[0].val)}
+  else{setPhase('final',0);return}
+  renderHost();
+}
+
+/* ---- host rendering ---- */
+const pname=pid=>(H.players.find(p=>p.pid===pid)||{name:'The house'}).name;
+function renderHost(){
+  const st=$('#hStage');let html='';
+  const phaseName={lobby:'Lobby',write:`Call ${H.round} of ${H.total}`,vote:'Vote!',results:'Results',final:'Final scores',dwrite:'Write a prompt',ddraw:`Draw! Round ${H.round}/${H.total}`,dguess:`Guess! Round ${H.round}/${H.total}`,reveal:'The reveal'}[H.phase]||'';
+  $('#hPhase').textContent=phaseName;
+  if(H.phase==='lobby'){
+    const min=H.game==='doodle'?3:2;
+    html=`<h2 class="big">Pick a game, then have everyone join with code <span style="color:var(--sun)">${esc(H.code)}</span></h2>
+    <div class="games">
+      <div class="card game ${H.game==='hotline'?'on':''}" data-g="hotline" tabindex="0">
+        <svg viewBox="0 0 320 120"><rect x="20" y="30" width="110" height="70" rx="18" fill="#c8102e"/><path d="M40 40 q35-30 70 0" stroke="#160b0d" stroke-width="12" fill="none" stroke-linecap="round"/><circle cx="75" cy="70" r="18" fill="#fff8ec"/><rect x="150" y="22" width="150" height="40" rx="14" fill="#ffd23f"/><rect x="170" y="70" width="120" height="34" rx="14" fill="#160b0d"/><path d="M160 62 l-8 14 18-12z" fill="#ffd23f"/></svg>
+        <h3>Worst Advice Hotline</h3><p>Callers phone in with problems. Everyone writes the most confidently terrible advice, then votes. 100 points per vote, plus 50 if you vote for the winner. 2+ players.</p></div>
+      <div class="card game ${H.game==='doodle'?'on':''}" data-g="doodle" tabindex="0">
+        <svg viewBox="0 0 320 120"><rect x="14" y="26" width="80" height="70" rx="12" fill="#fff" stroke="#160b0d" stroke-width="4"/><path d="M30 76 q15-40 30-10 t25-20" stroke="#c8102e" stroke-width="6" fill="none" stroke-linecap="round"/><path d="M104 61 h30" stroke="#160b0d" stroke-width="6" stroke-linecap="round" stroke-dasharray="2 10"/><rect x="144" y="40" width="70" height="42" rx="12" fill="#ffd23f"/><path d="M224 61 h30" stroke="#160b0d" stroke-width="6" stroke-linecap="round" stroke-dasharray="2 10"/><rect x="262" y="26" width="50" height="70" rx="12" fill="#fff" stroke="#160b0d" stroke-width="4"/><circle cx="287" cy="58" r="12" fill="#3ddc97"/></svg>
+        <h3>Doodle Telephone</h3><p>Write a phrase, the next person draws it, the next guesses the drawing, and so on. At the end, watch every chain fall apart. 3+ players.</p></div>
+    </div>
+    <div class="actions"><button id="go" ${H.players.length<min?'disabled':''}>Start ${H.game==='hotline'?'Worst Advice Hotline':'Doodle Telephone'}</button>
+    <span class="muted" style="align-self:center">${H.players.length} joined${H.players.length<min?` · need ${min}`:''}</span></div>`;
+  }
+  else if(H.phase==='write'){
+    html=`<div class="card caller"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="48" fill="#ffd23f"/><path d="M28 34 q22-22 44 0 l-8 8 q-14-10-28 0z" fill="#160b0d"/><rect x="34" y="48" width="32" height="30" rx="10" fill="#c8102e"/><circle cx="50" cy="63" r="8" fill="#fff8ec"/></svg>
+      <div><div style="font-weight:800;color:var(--bg);font-size:20px">📞 ${esc(H.caller.name)} is on the line</div><p class="big" style="margin:6px 0 0;font-weight:800;line-height:1.2">“${esc(H.caller.problem)}”</p></div></div>
+      <h2 style="font-size:clamp(22px,2.6vw,32px)">Write your worst advice on your phone!</h2>`;
+  }
+  else if(H.phase==='vote'||H.phase==='results'){
+    const res=H.phase==='results';
+    html=`<h2 class="big">${res?'Who gave the worst advice?':'Vote for the best terrible advice'}</h2><p class="muted" style="margin:-8px 0 0;font-size:20px">${esc(H.caller.name)}: “${esc(H.caller.problem)}”</p>
+    <div class="opts">${H.options.map(o=>`<div class="card opt ${res&&H.winners.includes(o)?'win':''}">${esc(o.text)}${res?`<span class="who">— ${esc(pname(o.pid))} · +${o.votes.length*100}</span><div class="votes">${o.votes.map(v=>`<span>${esc(pname(v))}</span>`).join('')}</div>`:''}</div>`).join('')}</div>
+    ${res?`<div class="actions"><button id="next">${H.round>=H.total?'Final scores':'Next caller'}</button></div>`:''}`;
+  }
+  else if(['dwrite','ddraw','dguess'].includes(H.phase)){
+    const what={dwrite:'Write something weird for someone else to draw',ddraw:'Draw what your phone tells you',dguess:'Guess what that drawing is'}[H.phase];
+    html=`<h2 class="big">${what}</h2><p class="muted" style="font-size:20px">No peeking at each other's phones. The chains get revealed at the end.</p>`;
+  }
+  else if(H.phase==='reveal'){
+    const r=H.reveal,c=H.chains[r.c];
+    html=`<h2 class="big">${esc(pname(c.owner))}'s chain <span class="muted" style="font-size:.55em">${r.c+1} of ${H.chains.length}</span></h2>
+    <div class="chain" id="chain">${c.items.slice(0,r.i+1).map(it=>`<div class="card link"><div class="by">${esc(pname(it.pid))} ${it.kind==='draw'?'drew':it.kind==='guess'?'guessed':'wrote'}</div>${it.kind==='draw'?(it.val&&String(it.val).startsWith('data:image/')?`<img alt="drawing" src="${esc(it.val)}">`:'<div class="blank">🙈 ran out of time</div>'):`<div class="txt">${esc(it.val)}</div>`}</div>`).join('')}</div>
+    <div class="actions"><button id="rnext">${r.i<c.items.length-1?'Reveal next':(r.c<H.chains.length-1?'Next chain':'Finish')}</button><span class="muted" style="align-self:center">Tip: press the right arrow key</span></div>`;
+  }
+  else if(H.phase==='final'){
+    const sorted=[...H.players].sort((a,b)=>b.score-a.score);
+    html=H.game==='hotline'?`<h2 class="big">Final scores</h2><div class="board">${sorted.map((p,i)=>`<div class="row ${i===0?'first':''}"><span>${i+1}</span><span>${esc(p.name)}</span><span>${p.score}</span></div>`).join('')}</div>`
+      :`<h2 class="big">That's every chain!</h2><p style="font-size:20px">Nobody wins Doodle Telephone. Everybody loses a little dignity.</p>`;
+    html+=`<div class="actions"><button id="again">Play again</button><button class="ghost" id="lobby">Back to game select</button></div>`;
+  }
+  st.innerHTML=html;
+  st.querySelectorAll('.game').forEach(g=>g.onclick=g.onkeydown=e=>{if(e.type==='keydown'&&e.key!=='Enter')return;H.game=g.dataset.g;broadcast();renderHost()});
+  $('#go')&&($('#go').onclick=startGame);
+  $('#next')&&($('#next').onclick=hotNext);
+  $('#rnext')&&($('#rnext').onclick=revealNext);
+  $('#again')&&($('#again').onclick=startGame);
+  $('#lobby')&&($('#lobby').onclick=()=>{H.subs={};setPhase('lobby',0)});
+  const ch=$('#chain');if(ch)ch.lastElementChild?.scrollIntoView({behavior:'smooth',inline:'end',block:'nearest'});
+  const got=H.key?submitted(H.key):{};
+  $('#hRoster').innerHTML=H.players.map(p=>`<div class="chip ${H.key&&H.endsAt&&got[p.pid]!=null?'done':''}"><i style="background:${p.color}">${esc(p.name[0]||'?').toUpperCase()}</i>${esc(p.name)}${H.game==='hotline'&&H.phase!=='lobby'?` <small>${p.score}</small>`:''}${H.online&&!H.online.has(p.pid)?' <small>(away)</small>':''}</div>`).join('')||'<span class="muted">Waiting for phones to join…</span>';
+}
+document.addEventListener('keydown',e=>{if(H&&H.phase==='reveal'&&e.key==='ArrowRight')revealNext()});
+
+/* =================== PLAYER =================== */
+let P=null;
+function showJoin(){
+  $('#home').classList.add('hide');$('#player').classList.remove('hide');
+  $('#pStage').innerHTML=`<h2 style="font-size:34px;color:var(--sun)">Join the party line</h2>
+   <label>Room code<input id="jCode" maxlength="4" autocomplete="off" autocapitalize="characters" style="text-transform:uppercase;font-size:28px;letter-spacing:.2em;font-family:Bungee,sans-serif" placeholder="ABCD"></label>
+   <label>Your name<input id="jName" maxlength="14" autocomplete="off" placeholder="Name" value="${esc(store.get('pl-name')||'')}"></label>
+   <button id="jGo">Join</button><p id="jMsg"></p><button class="ghost" id="jBack">Back</button>`;
+  $('#jBack').onclick=()=>location.reload();
+  $('#jGo').onclick=async()=>{
+    const code=$('#jCode').value.trim().toUpperCase(),name=$('#jName').value.trim().slice(0,14);
+    if(code.length!==4||!name){$('#jMsg').textContent='Enter the 4-letter code and a name.';return}
+    $('#jGo').disabled=true;$('#jMsg').textContent='Dialing…';
+    try{await connectPlayer(code)}catch(e){$('#jMsg').textContent='Could not join: '+(e.message||e);$('#jGo').disabled=false;return}
+    store.set('pl-name',name);
+    let pid=store.get('pl-pid');if(!pid){pid=Math.random().toString(36).slice(2,10);store.set('pl-pid',pid)}
+    P={pid,name,code,state:null,task:null,sent:{},draft:{}};
+    pushPresence(null);
+    sub.on('state',m=>{const s=unwrap(m);if(!s)return;const old=P.state;P.state=s;
+      if(!old||old.phase!==s.phase||old.key!==s.key||old.round!==s.round||old.game!==s.game)renderPlayer();else updateInfo()});
+    sub.on('task',m=>{const t=unwrap(m);if(!t||t.to!==P.pid)return;if(!P.task||P.task.key!==t.key){P.task=t;renderPlayer()}});
+    $('#pName').textContent=name;renderPlayer();
+  };
+}
+function pushPresence(subObj){try{sub.presence({pid:P.pid,name:P.name,sub:subObj})}catch(e){$('#pInfo').textContent='connection trouble'}}
+function send(key,val){P.sent[key]=val;pushPresence({key,val});renderPlayer()}
+function updateInfo(){const s=P.state;if(!s)return;const me=s.players.find(p=>p.pid===P.pid);
+  $('#pInfo').textContent=me&&s.game==='hotline'&&s.phase!=='lobby'?me.score+' pts':'';
+  if(me)$('#pName').innerHTML=`<span style="display:inline-block;width:14px;height:14px;border-radius:50%;background:${esc(me.color)};margin-right:8px"></span>${esc(P.name)}`}
+function renderPlayer(){
+  const st=$('#pStage'),s=P.state;updateInfo();
+  const tv=(msg)=>`<div class="card"><h2>${msg}</h2><p style="margin-top:8px">Look at the TV.</p></div>`;
+  if(!s){st.innerHTML=tv('Connected!')+'<p class="muted">Waiting to hear from the host…</p>';return}
+  const inGame=s.players.some(p=>p.pid===P.pid);
+  if(!inGame&&s.phase!=='lobby'){st.innerHTML=tv('A game is already going')+'<p class="muted">You will be added when the host goes back to the lobby.</p>';return}
+  const sent=P.sent[s.key];
+  if(s.phase==='lobby'){st.innerHTML=tv("You're in!")+`<p class="muted">${s.players.length} on the line. The host picks the game.</p>`;return}
+  if(s.phase==='write'){
+    if(sent!=null){st.innerHTML=tv('Advice sent ✓')+`<div class="card"><p>${esc(sent)}</p></div>`;return}
+    st.innerHTML=`<div class="card"><p style="font-weight:800;color:var(--bg)">${esc(s.caller.name)} asks:</p><p style="font-size:20px;font-weight:600;margin-top:4px">“${esc(s.caller.problem)}”</p></div>
+     <textarea id="adv" rows="4" maxlength="160" placeholder="Your confidently terrible advice…">${esc(P.draft[s.key]||'')}</textarea><div class="count" id="cnt"></div><button id="sendA">Send advice</button>`;
+    const a=$('#adv'),c=$('#cnt');const up=()=>{c.textContent=a.value.length+'/160';P.draft[s.key]=a.value};a.oninput=up;up();
+    $('#sendA').onclick=()=>{const v=a.value.trim();if(v)send(s.key,v)};return}
+  if(s.phase==='vote'){
+    const mine=s.options.filter(o=>o.o!==P.pid);
+    st.innerHTML=`<h2>Pick the funniest</h2>${mine.map(o=>`<button class="vote ${sent===o.id?'picked':''}" data-id="${esc(o.id)}">${esc(o.text)}</button>`).join('')}${sent?'<p>Vote locked in. You can still switch.</p>':''}`;
+    st.querySelectorAll('.vote').forEach(b=>b.onclick=()=>send(s.key,b.dataset.id));return}
+  if(s.phase==='results'||s.phase==='reveal'){st.innerHTML=tv(s.phase==='results'?'Results are up':'Reveal time');return}
+  if(s.phase==='final'){const me=s.players.find(p=>p.pid===P.pid);st.innerHTML=tv('Game over')+(s.game==='hotline'&&me?`<div class="card"><p style="font-size:22px;font-weight:800">${me.score} points</p></div>`:'');return}
+  if(['dwrite','ddraw','dguess'].includes(s.phase)){
+    const t=P.task&&P.task.key===s.key?P.task:null;
+    if(sent!=null){st.innerHTML=tv('Sent ✓')+'<p class="muted">Waiting for everyone else.</p>';return}
+    if(!t){st.innerHTML=tv('Getting your turn…');return}
+    const head=`<p class="muted" style="margin:0">Step ${t.step+1} of ${t.steps}</p>`;
+    if(t.kind==='write'){
+      st.innerHTML=`${head}<h2>Write something to draw</h2><input id="w" maxlength="60" placeholder="a sneaky banana" value="${esc(P.draft[s.key]||'')}"><div class="tools">${t.suggest.map(x=>`<button class="ghost small sug">${esc(x)}</button>`).join('')}</div><button id="sw">Send</button>`;
+      st.querySelectorAll('.sug').forEach(b=>b.onclick=()=>{$('#w').value=b.textContent});
+      $('#w').oninput=e=>P.draft[s.key]=e.target.value;
+      $('#sw').onclick=()=>{const v=$('#w').value.trim();if(v)send(s.key,v)};}
+    else if(t.kind==='guess'){
+      st.innerHTML=`${head}<h2>What is this?</h2>${t.img&&String(t.img).startsWith('data:image/')?`<img class="refimg" alt="drawing to guess" src="${esc(t.img)}">`:'<div class="card"><p>They ran out of time. Make something up!</p></div>'}
+       <input id="g" maxlength="60" placeholder="Your guess" value="${esc(P.draft[s.key]||'')}"><button id="sg">Send guess</button>`;
+      $('#g').oninput=e=>P.draft[s.key]=e.target.value;
+      $('#sg').onclick=()=>{const v=$('#g').value.trim();if(v)send(s.key,v)};}
+    else drawUI(st,t,head,s.key);
+  }
+}
+function drawUI(st,t,head,key){
+  st.innerHTML=`${head}<div class="card" style="padding:14px 18px"><p style="font-size:13px;font-weight:600">Draw this:</p><p style="font-size:22px;font-weight:800;line-height:1.2">${esc(t.text||'anything you want')}</p></div>
+   <canvas class="pad" id="pad" width="320" height="320"></canvas>
+   <div class="tools" id="pal">${['#160b0d','#c8102e','#ff9f1c','#ffd23f','#3ddc97','#5bc0eb','#8b5cf6','#8b5a2b','#ffffff'].map((c,i)=>`<button class="sw ${i===0?'on':''}" data-c="${c}" aria-label="color ${c}" style="background:${c}"></button>`).join('')}</div>
+   <div class="tools"><button class="ghost small" id="thin">Thin</button><button class="ghost small" id="thick">Thick</button><button class="ghost small" id="undo">Undo</button><button class="ghost small" id="clr">Clear</button></div>
+   <button id="sd">Send drawing</button>`;
+  const cv=$('#pad'),cx=cv.getContext('2d');let color='#160b0d',size=5;const strokes=P.draft[key]||(P.draft[key]=[]);let cur=null;
+  const redraw=()=>{cx.fillStyle='#fff';cx.fillRect(0,0,320,320);cx.lineCap=cx.lineJoin='round';
+    for(const s of strokes){cx.strokeStyle=s.c;cx.lineWidth=s.w;cx.beginPath();s.p.forEach(([x,y],i)=>i?cx.lineTo(x,y):cx.moveTo(x,y));if(s.p.length===1)cx.lineTo(s.p[0][0]+.1,s.p[0][1]);cx.stroke()}};
+  redraw();
+  const pos=e=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left)*320/r.width,(e.clientY-r.top)*320/r.height]};
+  cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);cur={c:color,w:size,p:[pos(e)]};strokes.push(cur);redraw()};
+  cv.onpointermove=e=>{if(!cur)return;cur.p.push(pos(e));redraw()};
+  cv.onpointerup=cv.onpointercancel=()=>{cur=null};
+  $('#pal').querySelectorAll('.sw').forEach(b=>b.onclick=()=>{color=b.dataset.c;$('#pal').querySelectorAll('.sw').forEach(x=>x.classList.toggle('on',x===b))});
+  $('#thin').onclick=()=>size=5;$('#thick').onclick=()=>size=14;
+  $('#undo').onclick=()=>{strokes.pop();redraw()};$('#clr').onclick=()=>{strokes.length=0;redraw()};
+  $('#sd').onclick=()=>{if(!strokes.length)return;let url=cv.toDataURL('image/webp',0.55);if(!url.startsWith('data:image/webp'))url=cv.toDataURL('image/jpeg',0.6);send(key,url)};
+}
+}
+</script>
+</body>
+</html>
