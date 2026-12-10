@@ -123,7 +123,7 @@ const off=document.getElementById('off');
 const done=()=>{off.textContent='✓ Saved. Works offline';off.classList.add('ok')};
 if('serviceWorker' in navigator&&location.protocol!=='file:'){
   navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(async()=>{
-    try{const c=await caches.open('yard-show-v1');const k=await c.keys();if(k.length>=4)done();else setTimeout(async()=>{const k2=await (await caches.open('yard-show-v1')).keys();k2.length>=4?done():off.textContent='Offline save still loading. Keep this page open a moment'},4000)}catch(e){off.textContent='Offline saving is not available here'}
+    try{const c=await caches.open('yard-show-v2');const k=await c.keys();if(k.length>=4)done();else setTimeout(async()=>{const k2=await (await caches.open('yard-show-v2')).keys();k2.length>=4?done():off.textContent='Offline save still loading. Keep this page open a moment'},4000)}catch(e){off.textContent='Offline saving is not available here'}
   }).catch(()=>{off.textContent='Offline saving is not available here'});
 }else off.textContent='Offline saving is not available here';
 }
