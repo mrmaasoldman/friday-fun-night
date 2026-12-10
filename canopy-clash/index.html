@@ -81379,6 +81379,310 @@ OW_POOL.errand.push("nuggets","drop","rescue");
 OW_POOL.fight.push("hold","snipe");
 OW_POOL.board.push("nuggets","hold","drop");
 
+// ================= v251: four more kinds of work, and treasure maps now and then =================
+//   totems    Break the totems: three cursed totems stand in the wild. Bullets do nothing to them: it takes a blast
+//             (the cannon or a grenade) to bring one down, and each one you break wakes what it was guarding
+//   lookout   High ground: climb to the three highest points around the village and look out from each
+//   strays    Stray goats: three goats wandered off. Walk up to each and it follows you; bring them all home. Run too
+//             far ahead and they stop and wait for you
+//   herbs     Medicine run: someone in the village is sick. Gather three herbs from out in the wild and get back
+//             before the clock runs out
+// Treasure maps: a chest gives one at most once every four minutes (sooner with Map Reader), and you hold at most one
+OW_ICON.totem=["..####..",".#.##.#.",".######.","..####..",".#....#.",".######.","..####..",".######."];
+OW_ICON.peak=["........","...#....","..###...","..####..",".######.",".#######","########","########"];
+OW_ICON.goat=["#.....#.",".#...#..","..###...",".#####.#","########",".######.",".#....#.",".#....#."];
+OW_ICON.herb=["..#..#..",".###.##.","..#.###.","#.#..#..",".##.#...","..###...","...#....","...#...."];
+const OWJ6={meshes:{}};
+function owj6Mesh(key,k){
+if(OWJ6.meshes[key])return OWJ6.meshes[key];
+const g=new THREE.Group(),
+L=(c,e)=>new THREE.MeshLambertMaterial({color:c,emissive:e||0}),
+B=(w,h,d,x,y,z,m)=>{const b=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);b.position.set(x,y,z);b.castShadow=true;g.add(b);return b;};
+if(k==="totem"){
+const w=L(0x4a3424),w2=L(0x6a4a2e),eye=L(0xff4a2a,0xff2a10),bone=L(0xe6dcc0);
+B(0.9,0.5,0.9,0,0.25,0,w);B(0.7,1.1,0.7,0,1.05,0,w2);B(0.8,0.8,0.8,0,1.95,0,w);
+B(0.16,0.12,0.06,-0.18,2.02,0.41,eye);B(0.16,0.12,0.06,0.18,2.02,0.41,eye);
+B(0.5,0.08,0.06,0,1.75,0.41,bone);B(1.4,0.14,0.14,0,2.45,0,bone);B(0.14,0.5,0.14,-0.62,2.7,0,bone);B(0.14,0.5,0.14,0.62,2.7,0,bone);
+}else if(k==="goat"){
+const f=L(0xe8e2d4),d=L(0x5a4a3a),h=L(0xb8a890);
+B(0.5,0.5,0.95,0,0.75,0,f);B(0.32,0.34,0.4,0,1.05,0.58,f);
+for(const[x,z]of[[-0.17,0.32],[0.17,0.32],[-0.17,-0.32],[0.17,-0.32]])B(0.12,0.5,0.12,x,0.25,z,d);
+B(0.08,0.3,0.08,-0.1,1.32,0.5,h);B(0.08,0.3,0.08,0.1,1.32,0.5,h);B(0.1,0.16,0.1,0,0.86,0.82,f);
+}else if(k==="herb"){
+const st=L(0x3e7a3a),lf=L(0x5aa84a),fl=L(0xc87aff,0x5a2a8a);
+B(0.06,0.5,0.06,0,0.25,0,st);B(0.34,0.06,0.16,0.12,0.22,0,lf);B(0.3,0.06,0.16,-0.1,0.34,0,lf);
+B(0.18,0.16,0.18,0,0.55,0,fl);B(0.1,0.1,0.1,0.12,0.42,0.06,fl);
+}
+g.visible=false;
+scene.add(g);
+return(OWJ6.meshes[key]=g);
+}
+function owj6Off(){for(const k in OWJ6.meshes)OWJ6.meshes[k].visible=false;}
+owQStop=((f)=>function(){const r=f.apply(this,arguments);owj6Off();return r;})(owQStop);
+function owj6Pts(z,n,dmin,dmax,gap){
+const pts=[];
+for(let t=0;t<160&&pts.length<n;t++){
+const q=owj5Spot(z,dmin,dmax);
+if(!q||pts.some((o)=>Math.hypot(o.x-q.x,o.z-q.z)<gap))continue;
+pts.push(q);
+}
+return pts.length<n?null:pts;
+}
+// someone that follows you: a few steps behind, at walking pace, and waits when you get too far ahead
+function owj6Follow(S,tx,tz,ty,gap,dt,maxD){
+const d=Math.hypot(tx-S.x,tz-S.z);
+if(d>maxD)return true;
+if(d>gap+0.2){
+const sp=Math.min(6.4,d*1.7)*dt,
+step=Math.min(sp,d-gap),
+nx=S.x+((tx-S.x)/d)*step,
+nz=S.z+((tz-S.z)/d)*step,
+ny=owStandY(nx,nz,S.y+1);
+if(ny!==null&&Math.abs(ny-S.y)<2.5){S.x=nx;S.z=nz;S.y=ny;}
+else{S.x=tx-((tx-S.x)/d)*gap;S.z=tz-((tz-S.z)/d)*gap;const y2=owStandY(S.x,S.z,ty+1);if(y2!==null)S.y=y2;}
+}
+return false;
+}
+const OWJ6_BLAST={t:-1,x:0,y:0,z:0};
+blastVoxels=((f)=>
+function(c,r){
+try{
+const J=OWS.job;
+if(J&&J.kind==="totems"&&c)for(const p of J.pts)if(!p.dead&&Math.hypot(c.x-p.x,c.z-p.z)<4.5&&Math.abs(c.y-p.y-1)<4)p.hit=1;
+}catch(_){}
+return f.apply(this,arguments);
+})(blastVoxels);
+Object.assign(OW_JQ,{
+totems:{
+icon:"totem",
+make(z,lv,k,R5){
+const pts=owj6Pts(z,3,40,115,30);
+if(!pts)return null;
+for(const p of pts){p.dead=false;p.woke=false;}
+return{kind:"totems",home:z,reg:z,pts,pay:R5(260*k),title:"Break the totems",
+text:["Three cursed totems stand out in the wild","Bullets won't do it · it takes a blast · cannon or grenade"]};
+},
+next(J,P){let b=null,bd=1e9;for(const p of J.pts){if(p.dead)continue;const d=Math.hypot(p.x-P.pos.x,p.z-P.pos.z);if(d<bd){bd=d;b=p;}}return b;},
+tick(J,P,dt){
+const nx=this.next(J,P);
+J.pts.forEach((p,i)=>{
+const m=owj6Mesh("totem"+i,"totem");
+m.visible= !p.dead;
+if(p.dead){owQBeamOff(i);return;}
+m.position.set(p.x,p.y,p.z);
+owQBeam(i,p.x,p.y,p.z,0xff5a3a,p===nx?16:8,p===nx?0.22:0.1);
+const d=Math.hypot(P.pos.x-p.x,P.pos.z-p.z);
+if(!p.woke&&d<35){p.woke=true;owJobPack(p.x,p.y,p.z,2,6,12,false);}
+if(p.hit){
+p.dead=true;
+m.visible=false;
+owQBeamOff(i);
+try{for(let q=0;q<26;q++){_bv.set((Math.random()-0.5)*7,3+Math.random()*5,(Math.random()-0.5)*7);spawnBit(_owe.set(p.x,p.y+1.4,p.z),q%4?0x4a3424:0xff4a2a,_bv,1.6,0.18,true,true);}}catch(_){}
+const left=J.pts.filter((q)=> !q.dead).length;
+if(left){
+owJobPack(p.x,p.y,p.z,2+Math.min(2,owLvl()>>1),8,16,left===1);
+owQSay("A totem falls",left+" left · something woke up","#ff6a5a");
+}
+hudCache.kd=null;
+}
+});
+if(J.pts.every((p)=>p.dead))owJobDone();
+},
+spot(J,P){const p=this.next(J,P);return p?{x:p.x,y:p.y+3.4,z:p.z,txt:"A totem"}:null;},
+info(J,P,i){
+const n=J.pts.filter((p)=>p.dead).length;
+i.goal="Break the cursed totems";
+i.sub="Bullets won't do it · use the cannon or a grenade";
+i.prog=n/3;i.progTxt=n+" / 3";i.step="t"+n;
+},
+},
+lookout:{
+icon:"peak",
+make(z,lv,k,R5){
+const V=OW_VILS[z]||OW_VIL,
+cand=[];
+// the highest ground around (on the ground itself, not up a tree)
+for(let t=0;t<400;t++){
+const a=Math.random()*6.283,
+d=35+Math.random()*130,
+x=clamp(V.x+Math.cos(a)*d,-BOUND+12,BOUND-12),
+zz=clamp(V.z+Math.sin(a)*d,-BOUND+12,BOUND-12),
+y=owStandY(x,zz);
+if(y===null||Math.abs(y-H(x,zz))>1.5||y<WATER+0.5)continue;
+const q={x,y,z:zz};
+if(owQBad(q,z))continue;
+cand.push(q);
+}
+cand.sort((a,b)=>b.y-a.y);
+const pts=[];
+for(const q of cand){
+if(pts.length>=3)break;
+if(pts.some((o)=>Math.hypot(o.x-q.x,o.z-q.z)<35))continue;
+pts.push({x:q.x,y:q.y,z:q.z,p:0,done:false});
+}
+if(pts.length<3)return null;
+return{kind:"lookout",home:z,reg:z,pts,pay:R5(210*k),title:"High ground",
+text:["Climb the three highest points around here","Stand at the top a moment and look out"]};
+},
+next(J,P){let b=null,bd=1e9;for(const p of J.pts){if(p.done)continue;const d=Math.hypot(p.x-P.pos.x,p.z-P.pos.z);if(d<bd){bd=d;b=p;}}return b;},
+tick(J,P,dt){
+const nx=this.next(J,P);
+J.pts.forEach((p,i)=>{if(p.done)owQBeamOff(i);else owQBeam(i,p.x,p.y,p.z,0x9fe8ff,p===nx?12:6,p===nx?0.24:0.1);});
+if(!nx)return;
+const inn=owQNear(P,nx,3.5,2.5);
+J.inn=inn;
+nx.p=clamp(nx.p+(inn?dt/2.5: -dt),0,1);
+if(nx.p>=1){
+nx.done=true;
+sfx("pick",0.5);
+padFx("pickup");
+hudCache.kd=null;
+const left=J.pts.filter((q)=> !q.done).length;
+if(left)kpop("LOOKOUT",left+" left","#9fe8ff");
+}
+if(J.pts.every((p)=>p.done))owJobDone();
+},
+spot(J,P){const p=this.next(J,P);return p?{x:p.x,y:p.y+2,z:p.z,txt:"Climb up here"}:null;},
+info(J,P,i){
+const n=J.pts.filter((p)=>p.done).length,nx=this.next(J,P);
+i.goal="Climb to the high points";
+i.sub=J.inn?"Looking out · stay up here":nx?Math.round(Math.max(0,nx.y-P.pos.y))+" m higher than you":"";
+i.prog=n/3;i.progTxt=n+" / 3";i.step="l"+n+(J.inn?1:0);
+},
+},
+strays:{
+icon:"goat",
+make(z,lv,k,R5){
+const pts=owj6Pts(z,3,40,110,26);
+if(!pts)return null;
+return{kind:"strays",home:z,reg:z,g:pts.map((p)=>({x:p.x,y:p.y,z:p.z,st:0,home:false})),pay:R5(220*k),title:"Stray goats",
+text:["Three goats wandered off into the wild","Walk up to each one and it follows you · bring them all home"]};
+},
+next(J,P){let b=null,bd=1e9;for(const p of J.g){if(p.st)continue;const d=Math.hypot(p.x-P.pos.x,p.z-P.pos.z);if(d<bd){bd=d;b=p;}}return b;},
+tick(J,P,dt){
+const HV=OW_VILS[J.home];
+let lead=P.pos,
+k=0;
+J.wait=false;
+J.g.forEach((p,i)=>{
+const m=owj6Mesh("goat"+i,"goat");
+m.visible=true;
+if(p.st===0){
+m.position.set(p.x,p.y,p.z);
+m.rotation.y+=dt*0.3;
+owQBeam(i,p.x,p.y,p.z,0xffd166,9,0.16);
+if(owQNear(P,p,3.2,3)){
+p.st=1;
+owQBeamOff(i);
+sfx("pick",0.4);
+const left=J.g.filter((q)=> !q.st).length;
+kpop("GOAT",left?left+" more out there":"take them home","#ffd166");
+hudCache.kd=null;
+}
+return;
+}
+// in a line behind you
+const w=owj6Follow(p,lead.x,lead.z,lead.y,2.2,dt,30);
+if(w){J.wait=true;owQBeam(i,p.x,p.y,p.z,0xffd166,6,0.14);}else owQBeamOff(i);
+m.position.set(p.x,p.y+(w?0:Math.abs(Math.sin(time*10+i))*0.05),p.z);
+m.rotation.y=Math.atan2(lead.x-p.x,lead.z-p.z);
+if(!w)lead=p;
+p.home=HV&&Math.hypot(p.x-HV.x,p.z-HV.z)<HV.r+4;
+k++;
+});
+if(J.g.every((p)=>p.st&&p.home)&&owj5Home(J,P))owJobDone();
+},
+spot(J,P){
+const p=this.next(J,P);
+if(p)return{x:p.x,y:p.y+2,z:p.z,txt:"A goat"};
+const w=J.g.find((q)=>{const d=Math.hypot(q.x-P.pos.x,q.z-P.pos.z);return d>30;});
+if(w)return{x:w.x,y:w.y+2,z:w.z,txt:"It can't keep up"};
+return owj5HomeSpot(J,"Bring them home");
+},
+info(J,P,i){
+const n=J.g.filter((p)=>p.st).length;
+if(n<3){i.goal="Find the stray goats";i.sub=n?n+" following you":"Out in the wild of this land";i.prog=n/4;i.progTxt=n+" / 3";}
+else{i.goal="Bring the goats home to "+owVilName(J.home);i.sub=J.wait?"One is too far behind · go back for it":"They follow you · don't run too far ahead";i.prog=0.75;i.progTxt="3 / 3";if(J.wait)i.warn="Go back for the goats";}
+i.step="g"+n+(J.wait?1:0);
+},
+},
+herbs:{
+icon:"herb",
+make(z,lv,k,R5){
+const V=OW_VILS[z]||OW_VIL,
+pts=owj6Pts(z,3,35,100,28);
+if(!pts)return null;
+let d=0,a={x:V.x,z:V.z};
+for(const p of pts){d+=Math.hypot(p.x-a.x,p.z-a.z);a=p;}
+d+=Math.hypot(V.x-a.x,V.z-a.z);
+const T=Math.round(d/5+35);
+return{kind:"herbs",home:z,reg:z,pts:pts.map((p)=>({x:p.x,y:p.y,z:p.z,got:false})),T,t:T,pay:R5(240*k),title:"Medicine run",
+text:["Someone in the village is sick",`Gather three herbs from the wild and be back inside ${T} seconds`]};
+},
+take(J){J.t=J.T;},
+next(J,P){let b=null,bd=1e9;for(const p of J.pts){if(p.got)continue;const d=Math.hypot(p.x-P.pos.x,p.z-P.pos.z);if(d<bd){bd=d;b=p;}}return b;},
+tick(J,P,dt){
+J.t-=dt;
+if(J.t<=0){owj6Off();return owQFail("Too late","The medicine did not come in time · there is other work in any village");}
+const nx=this.next(J,P);
+J.pts.forEach((p,i)=>{
+const m=owj6Mesh("herb"+i,"herb");
+m.visible= !p.got;
+if(p.got){owQBeamOff(i);return;}
+m.position.set(p.x,p.y,p.z);
+owQBeam(i,p.x,p.y,p.z,0xc87aff,p===nx?12:6,p===nx?0.22:0.1);
+if(owQNear(P,p,1.9,2.6)){
+p.got=true;
+m.visible=false;
+owQBeamOff(i);
+sfx("pick",0.5);
+padFx("pickup");
+hudCache.kd=null;
+}
+});
+if(J.pts.every((p)=>p.got)&&owj5Home(J,P))owJobDone();
+},
+spot(J,P){const p=this.next(J,P);return p?{x:p.x,y:p.y+2,z:p.z,txt:"An herb"}:owj5HomeSpot(J,"Get back home");},
+info(J,P,i){
+const n=J.pts.filter((p)=>p.got).length;
+i.goal=n<3?"Gather the herbs":"Get the medicine home";
+i.sub=n<3?n+" of 3 · out in the wild":"Run for "+owVilName(J.home);
+i.prog=1-Math.max(0,J.t)/J.T;
+i.progTxt=Math.ceil(Math.max(0,J.t))+" s";
+if(J.t<15)i.warn="Hurry · "+Math.ceil(Math.max(0,J.t))+" s";
+i.step="m"+n+(J.t<15?Math.ceil(J.t):"");
+},
+},
+});
+Object.assign(OW_JQEASY,{totems:1,lookout:1,strays:1,herbs:1});
+try{Object.assign(OWFW_FAM,{totems:"beasts",lookout:"travel",strays:"rescue",herbs:"carry"});}catch(_){}
+OW_POOL.elder.push("totems","herbs");
+OW_POOL.errand.push("strays","herbs","lookout");
+OW_POOL.fight.push("totems");
+OW_POOL.board.push("lookout","strays","totems");
+// ---- treasure maps: now and then, not every few chests ----
+const OWJ6_MAPCD=240;
+openChest=((f)=>
+function(c,P){
+if(MODE!=="outlaw"|| !OWS.on|| !P|| !P.isPlayer)return f.apply(this,arguments);
+if((OWS.mapAt||0)>OWS.clock)OWS.mapAt= -1e9;
+const cd=OWJ6_MAPCD/Math.pow(2,owPn("nose")),
+wait=OWS.clock-(OWS.mapAt|| -1e9)<cd||OWQ.maps>=1,
+p0=OWQ.mapP,
+m0=OWQ.maps,
+j0=OWS.job;
+if(wait)OWQ.mapP=0;
+let r;
+try{
+r=f.apply(this,arguments);
+}finally{
+OWQ.mapP=p0;
+}
+if(OWQ.maps>m0||(OWS.job&&OWS.job!==j0&&OWS.job.giver==="a map"))OWS.mapAt=OWS.clock;
+if(OWQ.maps>1)OWQ.maps=1;
+return r;
+})(openChest);
+
 })();
 </script>
 </body>
