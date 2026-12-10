@@ -19664,7 +19664,7 @@ colFrameL.set(u,L);
 if(L.length>=16||COLS.length>=COL_N){
 if(L.length){
 L[L.k++ %L.length].n+=n;
-}else u.bk=(u.bk||0)+n;
+}else u.bk=Math.min(BK_MAX,(u.bk||0)+n);
 return false;
 }
 const c={
@@ -19690,7 +19690,7 @@ return isTouch?"BUILD":gpActive?"L":"B";
 }
 function collectArrive(c){
 const u=c.u;
-u.bk=(u.bk||0)+c.n;
+u.bk=Math.min(BK_MAX,(u.bk||0)+c.n);
 u.bkBump=time;
 if(time-bkSfxT>0.07){
 bkSfxT=time;
@@ -31398,28 +31398,48 @@ function(dt){
 WORK_MS=0;
 return f.apply(this,arguments);
 })(updateBits);
-const BK_REFILL=600,
-BK_CD=3,
-BK_TRICKLE=220,
-BK_IDLE=1.2;
+const BK_MAX=3000,
+BK_LOAD=200,
+BK_CD=4,
+BK_REFILL=BK_LOAD;
 buildTick=((f)=>
 function(P,I,dt){
-if(P&&P.isPlayer&& !RNDS()){
-const painting= !!(I&&I.build)&&P.alive;
-if(painting)P.bkUse=time;
-if(P.bkCdUntil){
-if(time>=P.bkCdUntil){
+if(!(P&&P.isPlayer)||RNDS())return f.apply(this,arguments);
+if(P.bkLoad===undefined)P.bkLoad=BK_LOAD;
+if((P.bk||0)>BK_MAX)P.bk=BK_MAX;
+const want= !!(I&&I.build)&&P.alive;
+if(P.bkCdUntil&&time>=P.bkCdUntil){
 P.bkCdUntil=0;
-P.bk=Math.max(P.bk||0,BK_REFILL);
+P.bkLoad=BK_LOAD;
 P.bkBump=time;
-if(P.alive)withU(P,()=>sfx("beep",0.18));
+if(P.alive&&(P.bk||0)>=1)withU(P,()=>sfx("beep",0.18));
 }
-}else if((P.bk||0)<=0&&P.alive){
-P.bkCdUntil=time+BK_CD;
-}else if((P.bk||0)<BK_REFILL&&time-(P.bkUse|| -9)>BK_IDLE)
-P.bk=Math.min(BK_REFILL,(P.bk||0)+BK_TRICKLE*dt);
+if(P.bkCdUntil){
+if(want&& !P.bkCdHeld){
+P.bkDeny=time;
+withU(P,()=>sfx("beep",0.1));
 }
-return f.apply(this,arguments);
+P.bkCdHeld=want;
+return f.call(this,P,want?Object.assign({},I,{build:false}):I,dt);
+}
+P.bkCdHeld=false;
+if(!want&&P.bkLoad<BK_LOAD&&time-(P.bkUse|| -9)>BK_CD)P.bkLoad=BK_LOAD;
+const real=P.bk||0,
+cap=Math.min(real,Math.floor(P.bkLoad));
+P.bk=cap;
+let r;
+try{
+r=f.apply(this,arguments);
+}finally{
+const used=Math.max(0,cap-(P.bk||0));
+P.bk=Math.max(0,real-used);
+if(used>0){
+P.bkLoad-=used;
+P.bkUse=time;
+if(P.bkLoad<1)P.bkCdUntil=time+BK_CD;
+}
+}
+return r;
 })(buildTick);
 const MBQK=[],
 MBQT=[];
@@ -46619,11 +46639,11 @@ row("MELEE",1-mt/0.6,mt>0?mt.toFixed(1)+"s":"READY",mt>0?"":"rd");
 }
 if(!RNDS()&&P.bkCdUntil>time){
 const l=P.bkCdUntil-time;
-row("BRICKS",1-l/BK_CD,"REFILL "+l.toFixed(1)+"s","");
+row("BRICKS",1-l/BK_CD,Math.floor(P.bk||0)+" · wait "+l.toFixed(1)+"s","");
 }else if(!RNDS())
 row(
 "BRICKS",
-(P.bk||0)/BK_REFILL,
+Math.min(P.bk||0,P.bkLoad===undefined?BK_LOAD:P.bkLoad)/BK_LOAD,
 String(Math.floor(P.bk||0))+
 (time-(P.bkLostT|| -9)<1.4&&P.bkLostN
 ?` <span style="color:var(--danger)">-${P.bkLostN}</span>`
@@ -80892,6 +80912,97 @@ aNz(o,"bandpass",5200,3800,2,t+0.04,0.35,0.4,0.01);
 for(let i=0;i<7;i++)aOsc(o,"triangle",2600+Math.random()*3200,2400+Math.random()*2000,t+i*0.045+Math.random()*0.03,0.08,0.22);
 }catch(_){}
 })(sfx);
+// ================= v248: bots see past painted walls, monsters claw through them =================
+// A wall of painted bricks used to hide you completely: the bots lost sight of you and stopped shooting. Now they know
+// you are behind it and shoot at it, which chips it away. Monsters in Outlaw that are blocked by a painted wall claw at
+// it and break through bit by bit (a big one quicker than a small one).
+let BOT_XRAY=false;
+rayVox=((f)=>
+function(o,d,maxT){
+if(!BOT_XRAY|| !MB_N)return f.apply(this,arguments);
+let h=rayVoxW(o,d,maxT);
+if(ships.length)h=shipRay(o,d,h,maxT);
+if(bowl)h=bowlRay(o,d,h,maxT);
+return h;
+})(rayVox);
+botScan=((f)=>
+function(b){
+if(!MB_N)return f.apply(this,arguments);
+const s=BOT_XRAY;
+BOT_XRAY=true;
+try{
+return f.apply(this,arguments);
+}finally{
+BOT_XRAY=s;
+}
+})(botScan);
+if(typeof owSees==="function")
+owSees=((f)=>
+function(b,u){
+if(!MB_N)return f.apply(this,arguments);
+const s=BOT_XRAY;
+BOT_XRAY=true;
+try{
+return f.apply(this,arguments);
+}finally{
+BOT_XRAY=s;
+}
+})(owSees);
+const _mcO=new V3(),
+_mcD=new V3(),
+_mcP=new V3();
+owMobTick=((f)=>
+function(u,dt){
+const r=f.apply(this,arguments);
+try{
+const o=u.ow,
+P=player;
+if(!MB_N|| !u.alive||o.free||o.rise>0|| !P|| !P.alive)return r;
+const dx=P.pos.x-u.pos.x,
+dz=P.pos.z-u.pos.z,
+d=Math.hypot(dx,dz);
+if(d>40||d<0.3)return r;
+// (stuck: hardly getting anywhere while it wants to come at you)
+const sp=o.mcX===undefined||dt<=0?9:Math.hypot(u.pos.x-o.mcX,u.pos.z-o.mcZ)/dt;
+o.mcX=u.pos.x;
+o.mcZ=u.pos.z;
+o.mcSlow=sp<1.2?(o.mcSlow||0)+dt:0;
+if(o.mcSlow<0.4)return r;
+const K=Math.max(0.6,(u.owR||0.45)/0.45),
+reach=(u.owR||0.45)+0.9;
+_mcD.set(dx/d,0,dz/d);
+let hit=null;
+for(const hy of [0.35,0.95,1.6,2.4]){
+if(hy>Math.max(1.6,u.owTop||1.8))break;
+_mcO.set(u.pos.x,u.pos.y+hy,u.pos.z);
+const h=microRay(_mcO,_mcD,null,reach);
+if(h){
+hit=h.t;
+break;
+}
+}
+if(hit===null)return r;
+o.mcT=(o.mcT===undefined?0.5:o.mcT)-dt;
+if(o.mcT>0)return r;
+o.mcT=Math.max(0.3,0.7/K);
+const s=BREAKER,
+top=Math.max(1.6,u.owTop||1.8),
+rad=Math.max(0.32,(u.owR||0.45)*0.95);
+BREAKER=null;
+try{
+for(let hy=0.3;hy<top+0.2;hy+=rad*1.3){
+_mcP.set(u.pos.x,u.pos.y+hy,u.pos.z).addScaledVector(_mcD,hit+0.12);
+microBlast(_mcP,rad);
+}
+}finally{
+BREAKER=s;
+}
+u.yaw=yawTo(_mcD.x,_mcD.z);
+if(camera.position.distanceTo(u.pos)<30)sfx("deal",0.12);
+}catch(_){}
+return r;
+})(owMobTick);
+
 })();
 </script>
 </body>
