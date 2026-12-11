@@ -81698,6 +81698,7 @@ return r;
 //                     their Overseer last, and the cloak fails: the whole land sees the great ship for the first time
 //   6 · the helm      take the helm and fly it out into space, toward their home planet (the next chapter)
 const ALN={st:"idle",t:0,P:null,us:[],decor:[],cages:[],cut:null,cam:null,sub:null,lines:null,asked:"",n0:0};
+const ALN_TEST=true;
 const ALN_COL="#b06aff";
 const ALN_DQ=[];
 const ALN_LANDS=["dunes","dunes","dunes","jungle","ice","volcano","city"];
@@ -82258,7 +82259,9 @@ alnCutTick(dt);
 if(ALN.spaceT&&P){P.vel.set(0,0,0);P.protT=Math.max(P.protT||0,time+1);}
 // it begins some time after your first day, once a run, until you have seen it through
 if(st==="idle"){
-if(OW_REC.alnDone||OWS.alnOff)return;
+// (testing: it starts a few seconds into every run, even after you have finished it)
+if(!ALN_TEST&&(OW_REC.alnDone||OWS.alnOff))return;
+if(ALN_TEST){if(state==="play"&& !OW_DLG)ALN.tt=(ALN.tt||0)+dt;if(ALN.tt>6&& !ALN.testDone){ALN.testDone=1;if(!alnGo())ALN.testDone=0;}return;}
 const ok=((OWS.day||1)>=2||(OWS.jobs||0)>=4)&&owNightK()<0.4&& !OW_DLG&&state==="play"&&OWS.enterT>5;
 if(ok&&Math.random()<dt/90)alnGo();
 return;
@@ -82414,7 +82417,7 @@ for(const k of["ufo","beam","hull"])if(ALN[k]){ALN[k].visible=false;ALN[k]=null;
 for(const c of ALN.cages)c.visible=false;
 alnDecorOff();
 for(const u of ALN.us)if(u.ow&& !u.ow.free)owFree(u);
-Object.assign(ALN,{st:"idle",t:0,us:[],cages:[],cut:null,cam:null,held:false,asked:"",I:null,C:null});
+Object.assign(ALN,{st:"idle",t:0,us:[],cages:[],cut:null,cam:null,held:false,asked:"",I:null,C:null,testDone:0,tt:0});
 alnSub(null,"");
 }
 owNewRun=((f)=>function(){alnReset();return f.apply(this,arguments);})(owNewRun);
