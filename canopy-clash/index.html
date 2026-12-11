@@ -81683,6 +81683,750 @@ if(OWQ.maps>1)OWQ.maps=1;
 return r;
 })(openChest);
 
+// ================= v252: a story · ALIEN ATTACK (chapter 1) =================
+// Some time after your first day, a UFO comes down out of the sky, most often over the Sunken Dunes. You choose
+// whether to go after it.
+//   1 · the landing   it comes down, a hatch opens, and six aliens walk out. The ship lifts off and vanishes into
+//                     thin air (remember that)
+//   2 · the march     they walk to the nearest village. Catch them on the way and you fight them in the open
+//   3 · the hostages  they take the village: the people are held in green cages, the shop is shut, nobody can talk.
+//                     Kill the aliens to free them. The village pays you, and from then on, in every run, the
+//                     villagers never stop telling you how good you are
+//   4 · the retreat   with two left, the aliens talk it over (a cutscene) and run for their ship, which hangs in
+//                     the sky over the land, cloaked: nobody can see it. They walk into a beam of light and are gone
+//   5 · the ship      follow them into the beam and it lifts you up into the ship. Kill every alien on board,
+//                     their Overseer last, and the cloak fails: the whole land sees the great ship for the first time
+//   6 · the helm      take the helm and fly it out into space, toward their home planet (the next chapter)
+const ALN={st:"idle",t:0,P:null,us:[],decor:[],cages:[],cut:null,cam:null,sub:null,lines:null,asked:"",n0:0};
+const ALN_COL="#b06aff";
+const ALN_DQ=[];
+const ALN_LANDS=["dunes","dunes","dunes","jungle","ice","volcano","city"];
+OW_ICON.ufo=["........","..####..",".######.","########","#.#..#.#",".######.","..#..#..",".#....#."];
+// ---- the look of them ----
+function alnParts(){
+if(ALN.P)return ALN.P;
+const skin=0x7ad86a,skin2=0x5ab84a,suit=0xc8d0dc,suit2=0x8a92a8,trim=0xb06aff,boot=0x2a2a36,eye=0x0c0c14;
+const body=new Part(),L=new Part(),Rt=new Part();
+for(const[Q,x0]of[[L,-5],[Rt,1]]){
+Q.rbox(x0,2,-2,x0+4,15,2,suit2);
+Q.fill(x0,0,-3,x0+4,2,2,boot);
+Q.fill(x0,7,-3,x0+4,8,-2,trim);
+Q.shift(0,-14,0);
+}
+body.rbox(-5,14,-3,5,25,3,suit);
+body.fill(-5,14,-3,5,15,3,suit2);
+body.fill(-2,18,-4,2,22,-3,trim);
+body.fill(-5,24,-3,5,25,3,suit2);
+body.cap(-7,24,0,-7,16,0,1.8,suit);
+body.cap(7,24,0,7,16,0,1.8,suit);
+body.ell(-7,14.5,0,1.5,1.5,1.5,skin);
+body.ell(7,14.5,0,1.5,1.5,1.5,skin);
+body.fill(-1,25,-1,1,28,1,skin2);
+body.ell(0,32,0,5.2,5.6,4.8,skin);
+body.ell(0,29,-1,3.4,2.4,3.4,skin);
+body.ell(-2.4,32,-4.2,1.7,1.1,0.9,eye);
+body.ell(2.4,32,-4.2,1.7,1.1,0.9,eye);
+body.fill(-1,28,-5,1,29,-4,skin2);
+ALN.P={body:partGeo(body,0.05,6),L:partGeo(L,0.05,6),R:partGeo(Rt,0.05,6),src:[body.m,L.m,Rt.m]};
+return ALN.P;
+}
+function alnRig(){return owRig(alnParts(),OW_LAW);}
+// a fresh body every time: a body that has already died keeps the look of it
+function alnWear(u){
+const o=u.ow;
+if(o.rigs&&o.rigs.alien){o.rigs.alien.g.visible=false;delete o.rigs.alien;}
+if(o.skin==="alien")o.skin=null;
+u.chip=null;
+owWear(u,"alien",alnRig);
+}
+const ALN_NAMES=["Skarr","Vexil","Zorr","Krell","Tavik","Ommo","Quzz","Nirr"];
+// a gunman of the pool, dressed as one of them
+function alnUnit(x,y,z,tier,name,post){
+let u=owHunterSpawn("hunter",tier,x,y,z,false);
+if(!u){
+// make room: the furthest ordinary gunman goes
+const P=player;
+const dead=OWN.hunters.find((q)=> !q.ow.free&& !q.alive);
+if(dead){owFree(dead);u=owHunterSpawn("hunter",tier,x,y,z,false);if(u){alnWear(u);u.name=name||"Alien "+ALN_NAMES[(Math.random()*ALN_NAMES.length)|0];Object.assign(u.ow,{aln:1,gold:35,guard:true,post:post||[x,z],alert:false});u.mesh.position.copy(u.pos);alnNoShield(u);ALN.us.push(u);return u;}}
+const far=OWN.hunters.filter((q)=> !q.ow.free&& !q.ow.aln).sort((a,b)=>Math.hypot(b.pos.x-P.pos.x,b.pos.z-P.pos.z)-Math.hypot(a.pos.x-P.pos.x,a.pos.z-P.pos.z))[0];
+if(far){owFree(far);u=owHunterSpawn("hunter",tier,x,y,z,false);}
+}
+if(!u)return null;
+alnWear(u);
+u.name=name||"Alien "+ALN_NAMES[(Math.random()*ALN_NAMES.length)|0];
+Object.assign(u.ow,{aln:1,gold:35,guard:true,post:post||[x,z],alert:false});
+u.mesh.position.copy(u.pos);
+alnNoShield(u);
+ALN.us.push(u);
+return u;
+}
+function alnNoShield(u){
+if(u.shield>0){u.hp+=u.shield;u.shield=0;}
+}
+function alnLive(){return ALN.us.filter((u)=>u.alive&& !u.ow.free);}
+// ---- meshes: the landing craft, the beam, the cages, the great ship ----
+function alnMat(c,e,o){
+const m=new THREE.MeshLambertMaterial({color:c,emissive:e||0});
+if(o!==undefined){m.transparent=true;m.opacity=o;}
+return m;
+}
+function alnAdd(g){scene.add(g);OWN.meshes.push(g);return g;}
+function alnUfo(){
+const g=new THREE.Group(),
+hull=alnMat(0xb8c0cc),dark=alnMat(0x5a5f70),glow=alnMat(0xd8b0ff,0xb06aff),glass=new THREE.MeshPhongMaterial({color:0x9fe8ff,emissive:0x2a6a8a,transparent:true,opacity:0.7,shininess:90});
+const disc=new THREE.Mesh(new THREE.CylinderGeometry(5.6,6.4,1.4,24),hull);g.add(disc);
+const rim=new THREE.Mesh(new THREE.CylinderGeometry(6.6,6.6,0.4,24),dark);rim.position.y=-0.2;g.add(rim);
+const top=new THREE.Mesh(new THREE.CylinderGeometry(3.2,5.4,1.2,24),hull);top.position.y=1.2;g.add(top);
+const dome=new THREE.Mesh(new THREE.SphereGeometry(2.6,20,12,0,6.283,0,1.4),glass);dome.position.y=1.7;g.add(dome);
+const belly=new THREE.Mesh(new THREE.CylinderGeometry(4.4,2.6,1.2,24),dark);belly.position.y=-1.2;g.add(belly);
+g.userData.lights=[];
+for(let i=0;i<12;i++){const a=i/12*6.283,l=new THREE.Mesh(new THREE.BoxGeometry(0.5,0.3,0.5),glow);l.position.set(Math.cos(a)*6.4,-0.1,Math.sin(a)*6.4);g.add(l);g.userData.lights.push(l);}
+for(let i=0;i<3;i++){const a=i/3*6.283+0.5,leg=new THREE.Mesh(new THREE.BoxGeometry(0.3,2.2,0.3),dark);leg.position.set(Math.cos(a)*3.6,-2.2,Math.sin(a)*3.6);g.add(leg);}
+const cone=new THREE.Mesh(new THREE.CylinderGeometry(2.4,4.5,1,20,1,true),new THREE.MeshBasicMaterial({color:0xc89aff,transparent:true,opacity:0.18,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide,fog:false}));
+g.add(cone);g.userData.cone=cone;
+g.userData.mats=[hull,dark,glow,glass];
+for(const m of g.userData.mats){m.transparent=true;m.userData={o:m.opacity};}
+return alnAdd(g);
+}
+function alnFade(g,k){
+for(const m of g.userData.mats){m.opacity=(m.userData.o===undefined?1:m.userData.o)*k;m.depthWrite=k>0.95;}
+g.visible=k>0.01;
+}
+function alnBeam(){
+const g=new THREE.Group();
+const m=new THREE.MeshBasicMaterial({color:0xc89aff,transparent:true,opacity:0.22,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide,fog:false});
+const c=new THREE.Mesh(new THREE.CylinderGeometry(1.8,1.8,1,16,1,true),m);c.scale.y=160;c.position.y=80;g.add(c);
+const c2=new THREE.Mesh(new THREE.CylinderGeometry(0.9,0.9,1,12,1,true),m.clone());c2.material.opacity=0.35;c2.scale.y=160;c2.position.y=80;g.add(c2);
+g.userData.m=[m,c2.material];
+return alnAdd(g);
+}
+function alnCage(){
+const m=new THREE.MeshBasicMaterial({color:0x7aff9a,transparent:true,opacity:0.22,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide,fog:false});
+const g=new THREE.Group();
+const c=new THREE.Mesh(new THREE.CylinderGeometry(0.85,0.85,2.4,12,1,true),m);c.position.y=1.2;g.add(c);
+for(const y of[0.05,2.4]){const r=new THREE.Mesh(new THREE.TorusGeometry(0.85,0.06,6,16),alnMat(0x7aff9a,0x3aff6a));r.rotation.x=Math.PI/2;r.position.y=y;g.add(r);}
+return alnAdd(g);
+}
+// the great ship: 150 m from end to end, built around its hall
+function alnHull(){
+const g=new THREE.Group();
+const hull=alnMat(0x8a90a6),plate=alnMat(0x5e6478),dark=alnMat(0x2e3240),glow=alnMat(0xd8b0ff,0xb06aff),cyan=alnMat(0x9fe8ff,0x3ac8ff);
+const add=(geo,mat,x,y,z,rx,ry,rz)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.rotation.set(rx||0,ry||0,rz||0);g.add(m);return m;};
+add(new THREE.CylinderGeometry(44,52,14,40),hull,0,0,0);
+add(new THREE.CylinderGeometry(52,40,8,40),plate,0,-11,0);
+add(new THREE.CylinderGeometry(30,44,8,40),plate,0,11,0);
+add(new THREE.CylinderGeometry(14,26,10,32),hull,0,19,0);
+add(new THREE.SphereGeometry(13,24,12,0,6.283,0,1.3),new THREE.MeshPhongMaterial({color:0x9fe8ff,emissive:0x1a4a6a,transparent:true,opacity:0.75,shininess:90}),0,23,0);
+add(new THREE.CylinderGeometry(20,8,10,32),dark,0,-19,0);
+add(new THREE.CylinderGeometry(6,6,4,24),cyan,0,-25,0);
+for(let i=0;i<3;i++){
+const a=i/3*6.283+Math.PI/2,x=Math.cos(a),z=Math.sin(a);
+const p=add(new THREE.BoxGeometry(14,8,70),hull,x*62,-2,z*62,0,-a+Math.PI/2,0);
+add(new THREE.BoxGeometry(10,4,10),glow,x*96,-2,z*96,0,-a,0);
+add(new THREE.BoxGeometry(16,3,16),plate,x*50,-7,z*50,0,-a,0);
+}
+for(let i=0;i<40;i++){const a=i/40*6.283;add(new THREE.BoxGeometry(2.4,1.2,2.4),i%4?glow:cyan,Math.cos(a)*52,-1,Math.sin(a)*52,0,-a,0);}
+const mats=[hull,plate,dark,glow,cyan];
+g.traverse((o)=>{if(o.isMesh&& !mats.includes(o.material))mats.push(o.material);});
+for(const m of mats){m.transparent=true;m.fog=false;m.userData={o:m.opacity};}
+g.userData.mats=mats;
+return alnAdd(g);
+}
+// ---- the inside of the ship: one great hall, a bridge at the far end with the cloak core ----
+function alnPut(x,y,z,c,m){
+const k=vk(x,y,z);
+WV.set(k,c+(m===undefined?8:m)*MAT_SHIFT);
+vdmg.delete(k);
+const ck=ckOf(x,z);
+let st=chunks.get(ck);
+if(!st)chunks.set(ck,(st=new Set()));
+st.add(k);
+dirtyChunks.add(ck);
+}
+function alnGlow(x,y,z,g){GV.set(vk(x,y,z),g);glowTouch(x,z);glowDirty=true;}
+function alnShipBuild(C){
+const X0=Math.floor(C.x*2)-26,X1=X0+52,Z0=Math.floor(C.z*2)-40,Z1=Z0+80,Y0=Math.floor(C.y*2),Y1=Y0+18;
+const floor=[0x3a3a48,0x34343f],wall=0x5a5a70,wall2=0x4e4e62,ceil=0x2e2e3a,crate=0x4a4a60;
+for(let x=X0;x<=X1;x++)for(let z=Z0;z<=Z1;z++){
+for(let y=Y0-1;y<=Y0;y++)alnPut(x,y,z,(x+z)%8===0?0x2a2a34:floor[(x>>2)+(z>>2)&1]);
+alnPut(x,Y1,z,ceil);
+if((x-X0)%10===5&&(z-Z0)%10===5){alnPut(x,Y1-1,z,0xd8b0ff,0);alnGlow(x,Y1-1,z,0xc89aff);}
+}
+for(let y=Y0+1;y<Y1;y++){
+for(let x=X0;x<=X1;x++)for(const z of[Z0,Z1])alnPut(x,y,z,y===Y0+7?0xd8b0ff:y%5===0?wall2:wall);
+for(let z=Z0;z<=Z1;z++)for(const x of[X0,X1])alnPut(x,y,z,y===Y0+7?0xd8b0ff:y%5===0?wall2:wall);
+}
+for(let x=X0+1;x<X1;x+=2){alnGlow(x,Y0+7,Z0+1,0xb06aff);alnGlow(x,Y0+7,Z1-1,0xb06aff);}
+for(let z=Z0+1;z<Z1;z+=2){alnGlow(X0+1,Y0+7,z,0xb06aff);alnGlow(X1-1,Y0+7,z,0xb06aff);}
+// cover: alien machinery
+const box=(x0,z0,w,d,h)=>{for(let x=x0;x<x0+w;x++)for(let z=z0;z<z0+d;z++)for(let y=Y0+1;y<=Y0+h;y++){const edge=y===Y0+h;alnPut(x,y,z,edge?0x6a6a88:crate,3);}alnGlow(x0+(w>>1),Y0+h+1,z0+(d>>1),0x9fe8ff);};
+for(const[dx,dz,w,d,h]of[[8,14,4,4,4],[38,16,4,4,4],[20,24,6,3,3],[10,34,3,6,5],[38,36,3,6,5],[22,44,8,3,3],[6,50,4,4,4],[40,52,4,4,4]])box(X0+dx,Z0+dz,w,d,h);
+// the bridge: raised, with steps, the cloak core in the middle and the helm before it
+const BZ=Z1-16;
+for(let x=X0+1;x<X1;x++)for(let z=BZ;z<Z1;z++)for(let y=Y0+1;y<=Y0+3;y++)alnPut(x,y,z,y===Y0+3?0x44445a:0x3a3a4c);
+for(let s=1;s<=3;s++)for(let x=X0+16;x<X1-16;x++)alnPut(x,Y0+s,BZ-4+s,0x44445a);
+const cx=Math.floor(C.x*2),cz=Z1-7;
+for(let y=Y0+4;y<Y1;y++)for(let x=cx-1;x<=cx;x++)for(let z=cz-1;z<=cz;z++){alnPut(x,y,z,0x9fe8ff,8);alnGlow(x,y,z,(y&1)?0xb06aff:0x3ac8ff);}
+for(let x=cx-3;x<=cx+2;x++)alnPut(x,Y0+4,cz-6,0x2e2e3a,8);
+alnGlow(cx-1,Y0+5,cz-6,0x7aff9a);alnGlow(cx,Y0+5,cz-6,0x7aff9a);
+return{start:{x:(X0+26)/2,y:(Y0+1)/2,z:(Z0+6)/2},helm:{x:(cx)/2,y:(Y0+4)/2,z:(cz-7)/2},bridge:{x:cx/2,y:(Y0+4)/2,z:(cz-10)/2},X0,X1,Z0,Z1,Y0,Y1};
+}
+// ---- places ----
+function alnLandSpot(land){
+for(let t=0;t<400;t++){
+const x=(Math.random()*2-1)*(BOUND-30),z=(Math.random()*2-1)*(BOUND-30);
+if(wlRegAt(x,z)!==land||wlInside(x,z)<16)continue;
+const y=owStandY(x,z);
+if(y===null||y<WATER+0.5||Math.abs(y-H(x,z))>1)continue;
+let ok=true;
+for(const k of OW_KEYS){const V=OW_VILS[k];if(V&&Math.hypot(V.x-x,V.z-z)<75)ok=false;const Lr=OW_LAIRS[k];if(Lr&&Lr.on&&Math.hypot(Lr.x-x,Lr.z-z)<45)ok=false;}
+if(ok)return{x,y,z};
+}
+return null;
+}
+function alnGround(x,z,near){const y=owStandY(x,z,near);return y===null?H(x,z):y;}
+// ---- the voice: a warble, like speech run backwards through a radio ----
+sfx=((f)=>
+function(type,vol,pos){
+if(type!=="alnvoice"&&type!=="alnhum"&&type!=="alnbeam")return f.apply(this,arguments);
+try{
+if(!AC|| !(vol>0.01))return;
+const t=AC.currentTime,o=aOut(vol,0.25,pos);
+if(type==="alnvoice"){for(let i=0;i<9;i++){const b=380+Math.random()*520;aOsc(o,i%2?"square":"sawtooth",b,b*(0.6+Math.random()*0.8),t+i*0.09,0.08,0.12,0.01);}}
+else if(type==="alnhum"){aOsc(o,"sine",62,58,t,1.6,0.5,0.2);aOsc(o,"triangle",124,118,t,1.6,0.25,0.2);}
+else{aOsc(o,"sine",220,880,t,1.2,0.35,0.05);aNz(o,"bandpass",2400,4800,3,t,1.2,0.25,0.05);}
+}catch(_){}
+})(sfx);
+// ---- subtitles and the cutscene camera ----
+function alnSub(who,txt,col){
+let el=document.getElementById("alnsub");
+if(!el){
+el=document.createElement("div");
+el.id="alnsub";
+el.style.cssText="position:fixed;left:50%;bottom:13vh;transform:translateX(-50%);max-width:min(860px,90vw);text-align:center;font:600 clamp(16px,2.2vw,24px)/1.35 var(--hud,system-ui);color:#f4efff;text-shadow:0 2px 0 #000,0 0 14px rgba(0,0,0,.8);z-index:60;pointer-events:none;transition:opacity .25s";
+document.body.appendChild(el);
+}
+if(!txt){el.style.opacity=0;return;}
+el.innerHTML=(who?`<span style="color:${col||ALN_COL}">${who}</span> · `:"")+txt;
+el.style.opacity=1;
+}
+function alnFlash(k){
+let el=document.getElementById("alnflash");
+if(!el){el=document.createElement("div");el.id="alnflash";el.style.cssText="position:fixed;inset:0;background:#f4eaff;pointer-events:none;z-index:59;opacity:0";document.body.appendChild(el);}
+el.style.opacity=clamp(k,0,1);
+}
+// a cutscene: lines of talk over a camera; the player is held still and cannot be hurt
+function alnCut(sec,cam,lines,done){
+// a choice already open (a level-up) is put aside until the cutscene is over
+if(OW_DLG){
+ALN_DQ.unshift(OW_DLG);
+OW_DLG=null;
+hudCache.owdlg=null;
+const el=document.getElementById("cards");
+if(el){el.hidden=true;el.innerHTML="";}
+try{owDlgCss(false);}catch(_){}
+}
+ALN.cut={T:sec,t:0,lines:lines||[],li:-1,done};
+ALN.cam=cam;
+ALN.hold=player.pos.clone();
+owCine(sec+0.2);
+}
+function alnCutTick(dt){
+const C=ALN.cut;
+if(!C)return;
+C.t+=dt;
+const P=player;
+if(P){P.pos.copy(ALN.hold);P.vel.set(0,0,0);P.protT=Math.max(P.protT||0,time+1);}
+let li=-1,acc=0;
+for(let i=0;i<C.lines.length;i++){if(C.t>=C.lines[i][0])li=i;}
+if(li!==C.li){
+C.li=li;
+const L=C.lines[li];
+if(L){alnSub(L[1],L[2],L[3]);if(L[1]&&L[4]!==false)sfx("alnvoice",0.4);}
+}
+if(C.t>=C.T){
+ALN.cut=null;
+ALN.cam=null;
+alnSub(null,"");
+try{document.body.classList.remove("owcine");}catch(_){}
+OWS.cineT=0;
+if(C.done)C.done();
+}
+}
+updateCamera=((f)=>
+function(dt,I){
+if(!ALN.cam||MODE!=="outlaw")return f.apply(this,arguments);
+try{
+const c=ALN.cam(ALN.cut?ALN.cut.t:0);
+camera.position.set(c[0],c[1],c[2]);
+camera.lookAt(c[3],c[4],c[5]);
+if(typeof vm!=="undefined"&&vm)vm.visible=false;
+return;
+}catch(_){
+return f.apply(this,arguments);
+}
+})(updateCamera);
+// ---- the story, as a job: the marker and the lines at the top of the screen ----
+OW_JQ.aln={
+icon:"ufo",
+make(){return null;},
+tick(){},
+spot(J,P){
+const s=ALN.st;
+if(s==="land"||s==="out")return{x:ALN.S.x,y:ALN.S.y+4,z:ALN.S.z,txt:"The UFO"};
+if(s==="march")return{x:ALN.G.x,y:ALN.G.y+3,z:ALN.G.z,txt:"The aliens"};
+if(s==="hold"||s==="fight"&&ALN.loc==="vil")return{x:ALN.V.x,y:ALN.V.y+3,z:ALN.V.z,txt:"They hold the village"};
+if(s==="fight"){const u=alnLive()[0];return u?{x:u.pos.x,y:u.pos.y+3,z:u.pos.z,txt:"The aliens"}:null;}
+if(s==="retreat")return{x:ALN.B.x,y:ALN.B.y+3,z:ALN.B.z,txt:"Follow them"};
+if(s==="ship"){const u=alnLive().sort((a,b)=>Math.hypot(a.pos.x-P.pos.x,a.pos.z-P.pos.z)-Math.hypot(b.pos.x-P.pos.x,b.pos.z-P.pos.z))[0];return u?{x:u.pos.x,y:u.pos.y+2.6,z:u.pos.z,txt:u.name}:null;}
+if(s==="helm")return{x:ALN.I.helm.x,y:ALN.I.helm.y+1.5,z:ALN.I.helm.z,txt:"Take the helm"};
+return null;
+},
+info(J,P,i){
+const s=ALN.st,live=alnLive().length;
+i.pay=0;
+i.prog=0;i.progTxt="";
+if(s==="land"||s==="out"){i.goal="Find the UFO";i.sub="It came down in "+OW_REG[ALN.land].n;}
+else if(s==="march"){i.goal="Stop the aliens";i.sub="They are walking to "+owVilName(ALN.vk)+" · catch them on the way";}
+else if(s==="hold"){i.goal="Free "+owVilName(ALN.vk);i.sub="The aliens are holding the people there";i.warn="Hostages";}
+else if(s==="fight"){i.goal=ALN.loc==="vil"?"Free the hostages":"Fight the aliens";i.sub=live+" aliens left";i.prog=1-live/Math.max(1,ALN.n0);i.progTxt=live+" left";}
+else if(s==="retreat"){i.goal="Follow them";i.sub="They ran for something nobody can see · walk into the beam";}
+else if(s==="ship"){i.goal="Take the ship";i.sub=live+" aliens on board · the Overseer runs the cloak";i.prog=1-live/Math.max(1,ALN.n0);i.progTxt=live+" left";}
+else if(s==="helm"){i.goal="Take the helm";i.sub="The ship is yours";}
+else{i.goal="Alien attack";i.sub="";}
+i.step="aln"+s+live;
+},
+};
+function alnJob(){
+const J=OWS.job;
+if(J&&J.kind==="aln")return J;
+if(J){OWS.job=null;owJobClear();}
+const N={kind:"aln",home:OWS.zone,title:"Alien attack",text:["Something came down out of the sky","See what it wants"],pay:0};
+owJobTake(N);
+return N;
+}
+// the choice: go after it, or not now (you will be asked again when it gets worse)
+function alnAsk(key,title,sub){
+if(ALN.asked===key)return;
+const J=OWS.job;
+if(J&&J.kind==="aln"){ALN.asked=key;return;}
+if(OW_DLG||ALN.cut)return;
+ALN.asked=key;
+owDialog({
+vil:false,
+title,
+sub:`<span>${sub}</span>`,
+cards:[
+{tag:"STORY",col:ALN_COL,art:owIcon("ufo",ALN_COL,72),title:"Go after them",up:[J?"Drop your job for this":"A story starts here","Aliens · a ship · the stars"]},
+{tag:"",title:"Not now",art:owIcon("door","#e8e4d4",72),up:["It won't go away on its own"]},
+],
+pick:(i)=>{if(i===0)alnJob();return false;},
+});
+}
+// ---- the story, step by step ----
+function alnGo(force){
+if(ALN.st!=="idle")return false;
+const land=force&&force.land?force.land:ALN_LANDS[(Math.random()*ALN_LANDS.length)|0];
+let S=alnLandSpot(land)||alnLandSpot("dunes")||alnLandSpot("jungle");
+if(!S)return false;
+// the nearest village (not the one under the ground)
+let vk=null,bd=1e9;
+for(const k of OW_KEYS){const V=OW_VILS[k];if(!V||k==="burrows")continue;const d=Math.hypot(V.x-S.x,V.z-S.z);if(d<bd){bd=d;vk=k;}}
+if(!vk)return false;
+const V=OW_VILS[vk];
+// the beam stands out from the village toward where they came from
+let B=null;
+for(let t=0;t<30&& !B;t++){
+const a=Math.atan2(S.z-V.z,S.x-V.x)+(t?(Math.random()-0.5)*1.4:0),r=V.r+30+Math.random()*25,x=V.x+Math.cos(a)*r,z=V.z+Math.sin(a)*r,y=owStandY(x,z);
+if(y!==null&&y>WATER+0.5&&Math.abs(y-H(x,z))<1)B={x,y,z};
+}
+if(!B)B={x:V.x+V.r+30,y:alnGround(V.x+V.r+30,V.z),z:V.z};
+Object.assign(ALN,{st:"land",t:0,land:wlRegAt(S.x,S.z)||land,S,vk,V,B,G:{x:S.x,y:S.y,z:S.z},us:[],loc:null,asked:"",n0:0,held:false,freed:false});
+ALN.ufo=alnUfo();
+ALN.ufo.position.set(S.x,S.y+140,S.z);
+alnFade(ALN.ufo,1);
+banner(`Something is falling out of the sky<br><small style="font-family:var(--hud);font-size:15px">Over ${OW_REG[ALN.land].n} · lights, and a hum you can feel in your teeth</small>`,ALN_COL);
+bannerT=4;
+sfx("alnhum",0.6);
+alnAsk("land","Something fell from the sky",`A UFO is coming down over <b>${OW_REG[ALN.land].n}</b>. Strange lights, and a hum you can feel in your teeth.`);
+return true;
+}
+function alnDecor(n){
+for(const r of ALN.decor){r.g.visible=false;}
+ALN.decor=[];
+for(let i=0;i<n;i++){const r=alnRig();r.g.visible=true;ALN.decor.push(r);}
+}
+function alnDecorOff(){for(const r of ALN.decor)r.g.visible=false;ALN.decor=[];}
+function alnDecorAt(cx,cz,yaw,walk){
+const P=player,see=P&&Math.hypot(P.pos.x-cx,P.pos.z-cz)<170;
+ALN.decor.forEach((r,i)=>{
+const row=(i/2)|0,side=i%2?1:-1,
+fx=Math.sin(yaw),fz=Math.cos(yaw),
+x=cx-fx*row*2.2+fz*side*1.1,z=cz-fz*row*2.2-fx*side*1.1,
+y=alnGround(x,z,ALN.G.y+1);
+r.g.visible=see;
+r.g.position.set(x,y,z);
+r.g.rotation.set(0,yaw+Math.PI,0);
+const s=walk?Math.sin(time*8+i)*0.6:0;
+if(r.legs){r.legs[0].rotation.x=s;r.legs[1].rotation.x= -s;}
+});
+}
+// they come out fighting: the walkers become real
+function alnFightHere(x,y,z,n,loc){
+ALN.loc=loc;
+const lv=owLvl();
+for(let i=0;i<n;i++){
+const a=i/n*6.283+Math.random()*0.4,r=loc==="vil"?7+Math.random()*7:2+Math.random()*3,
+px=x+Math.cos(a)*r,pz=z+Math.sin(a)*r,py=alnGround(px,pz,y+1);
+const u=alnUnit(px,py,pz,Math.min(3,1+((lv+i)>>2)),i===0?"Skarr":i===1?"Vexil":null,[px,pz]);
+if(u&&loc!=="vil"){u.ow.alert=true;u.ow.guard=true;}
+}
+ALN.n0=ALN.us.length;
+ALN.st="fight";
+ALN.t=0;
+}
+function alnFreeHostages(){
+if(ALN.freed)return;
+ALN.freed=true;
+// stopped on the road, they never reach the village: it pays all the same
+const held=ALN.held;
+ALN.held=false;
+for(const c of ALN.cages)c.visible=false;
+owGold(held?500:400,held?"the village is free":"you stopped them on the road");
+OW_REC.alnHero=1;
+try{owSaveRec();}catch(_){}
+kpop(held?"HOSTAGES FREE":"VILLAGE SAVED","the village owes you everything",ALN_COL);
+padFx("capture");
+sfx("score",0.5);
+}
+const ALN_TALK=[
+[0,"Skarr","Krrrt! The tall one shoots like ten of our troopers."],
+[3,"Vexil","The others are down. We cannot hold this place."],
+[6,"Skarr","Back to the ship. It hangs right over us and they cannot see it."],
+[9.2,"Vexil","Hah. The cloak still holds. To them, the sky is empty."],
+[12.2,"Skarr","Then go. Before it follows us."],
+];
+function alnTalk(){
+const L=alnLive();
+for(const u of L){u.ow.alnRun=1;u.target=null;u.los=false;u.fireCD=99;}
+const M=L.length?{x:L.reduce((s,u)=>s+u.pos.x,0)/L.length,y:L.reduce((s,u)=>s+u.pos.y,0)/L.length,z:L.reduce((s,u)=>s+u.pos.z,0)/L.length}:{x:ALN.B.x,y:ALN.B.y,z:ALN.B.z};
+const a0=Math.atan2(player.pos.z-M.z,player.pos.x-M.x);
+ALN.st="talk";
+const lines=L.length?ALN_TALK:[[0,"A voice from nowhere","Squad lost. Open the beam. Bring the survivors home."],[4.5,null,"A beam of light comes down out of the empty sky."]];
+const E0={x:player.pos.x,y:player.pos.y+1.7,z:player.pos.z},dE=Math.hypot(M.x-E0.x,M.z-E0.z)||1;
+alnCut(L.length?15:8,(t)=>{const k=Math.min(0.55,Math.max(0,(dE-5)/dE))*(0.6+0.4*Math.min(1,t/8)),sx=-(M.z-E0.z)/dE,sz=(M.x-E0.x)/dE,cx=E0.x+(M.x-E0.x)*k+sx*1.2,cz=E0.z+(M.z-E0.z)*k+sz*1.2,c=clampCam(E0.x,E0.y,E0.z,cx,E0.y+0.6,cz,0.6);return[c[0],c[1],c[2],M.x,M.y+1.4,M.z];},lines,()=>{
+for(const u of alnLive()){u.fireCD=0.5;u.ow.alnRun=1;}
+ALN.st="retreat";
+ALN.t=0;
+ALN.beam=ALN.beam||alnBeam();
+ALN.beam.position.set(ALN.B.x,ALN.B.y,ALN.B.z);
+ALN.beam.visible=true;
+sfx("alnbeam",0.5);
+alnFreeHostages();
+banner(`They are running for their ship<br><small style="font-family:var(--hud);font-size:15px">Nobody can see it · follow them into the beam</small>`,ALN_COL);
+bannerT=3.4;
+});
+// the hostages go free as the aliens turn tail
+if(ALN.loc==="vil")for(const c of ALN.cages)c.visible=false;
+}
+// the beam takes you up
+function alnLift(){
+ALN.st="lift";
+const B=ALN.B,P=player;
+const C={x:B.x,y:B.y+140,z:B.z};
+ALN.C=C;
+alnCut(4.2,(t)=>{const k=Math.min(1,t/4);return[B.x+9,B.y+2+k*20,B.z+9,B.x,B.y+2+k*60,B.z];},[[0,null,"The beam takes hold of you"],[2.2,null,"Up into a ship that is not there"]],()=>{
+alnFlash(1);
+ALN.I=alnShipBuild(C);
+P.pos.set(ALN.I.start.x,ALN.I.start.y+0.2,ALN.I.start.z);
+P.vel.set(0,0,0);
+P.yaw=yawTo(0,1);
+ALN.beam.visible=false;
+alnShipCrew();
+ALN.st="ship";
+ALN.t=0;
+OWS.calm=Math.max(OWS.calm||0,1e5);
+ALN.mobT=OWS.mobT;
+banner(`Inside the ship<br><small style="font-family:var(--hud);font-size:15px">Kill them all · the Overseer runs the cloak</small>`,ALN_COL);
+bannerT=3;
+});
+}
+function alnShipCrew(){
+const I=ALN.I,lv=owLvl();
+// the whole pool comes aboard: the fallen go back first, then anyone else
+for(const u of OWN.hunters)if(!u.ow.free&&(!u.alive||u.ow.aln))owFree(u);
+ALN.us=[];
+const posts=[[10,18],[40,20],[24,30],[12,40],[40,42],[26,52]];
+for(const[dx,dz]of posts){
+const x=(I.X0+dx)/2,z=(I.Z0+dz)/2,y=(I.Y0+1)/2;
+alnUnit(x,y,z,Math.min(4,2+(lv>>2)),null,[x,z]);
+}
+const B=I.bridge,o=alnUnit(B.x,B.y,B.z,4,"Overseer Vrax",[B.x,B.z]);
+if(o){o.hp=MAXHP*3;o.shield=0;o.ow.armor=0.6;o.ow.gold=150;o.ow.boss=1;}
+ALN.n0=ALN.us.length;
+}
+function alnDecloak(){
+ALN.st="decloak";
+const C=ALN.C,P=player;
+ALN.hull=ALN.hull||alnHull();
+ALN.hull.position.set(C.x,C.y+4,C.z);
+alnFade(ALN.hull,0);
+const gx=C.x+120,gz=C.z+90,gy=alnGround(gx,gz)+2;
+alnCut(9,(t)=>{
+const k=clamp((t-1.5)/4,0,1);
+alnFade(ALN.hull,k<1?k*(0.6+0.4*Math.abs(Math.sin(t*23))):1);
+return[gx,gy+6,gz,C.x,C.y,C.z];
+},[[0,null,"With the Overseer dead, the cloak flickers…"],[3.5,null,"…and fails."],[6,null,"For the first time, the whole land can see it"]],()=>{
+alnFade(ALN.hull,1);
+ALN.st="helm";
+kpop("THE CLOAK IS DOWN","the ship is yours",ALN_COL);
+});
+}
+// out into space: the ship climbs, the sky goes black, their planet waits
+function alnLaunch(){
+ALN.st="launch";
+const C=ALN.C,H0=ALN.hull.position.y;
+const gx=C.x+150,gz=C.z+110,gy=alnGround(gx,gz)+2;
+alnCut(7,(t)=>{
+const k=t*t*9;
+ALN.hull.position.y=H0+k;
+return[gx,gy+4,gz,C.x,H0+k*0.85,C.z];
+},[[0,null,"You take the helm. Somewhere below, the engines wake"],[3.5,null,"Up, and up, and out"]],()=>{
+alnSpace(()=>{
+ALN.hull.position.y=H0;
+const B=ALN.B;
+player.pos.set(B.x+2,B.y+0.2,B.z);
+player.vel.set(0,0,0);
+ALN.st="done";
+OW_REC.alnDone=1;
+OW_REC.alnHero=1;
+try{owSaveRec();}catch(_){}
+if(OWS.job&&OWS.job.kind==="aln"){OWS.job=null;owJobClear();}
+OWS.calm=0;
+if(OWS.mobT>=1e5)OWS.mobT=8;
+banner(`Chapter 1 complete · Alien Attack<br><small style="font-family:var(--hud);font-size:15px">The ship waits above ${OW_REG[ALN.land]?OW_REG[ALN.land].n:"the land"} · their home planet comes next</small>`,ALN_COL);
+bannerT=6;
+});
+});
+}
+function alnSpace(done){
+const cv=document.createElement("canvas");
+cv.style.cssText="position:fixed;inset:0;width:100vw;height:100vh;z-index:61;background:#000;opacity:0;transition:opacity .8s";
+document.body.appendChild(cv);
+const c=cv.getContext("2d"),W=(cv.width=Math.min(1600,innerWidth)),Hh=(cv.height=Math.round(W*innerHeight/innerWidth));
+const st=[];for(let i=0;i<420;i++)st.push([Math.random()*W,Math.random()*Hh,Math.random()*1.6+0.3,Math.random()]);
+const t0=performance.now(),T=11000;
+requestAnimationFrame(()=>cv.style.opacity=1);
+ALN.spaceT=1;
+const frame=()=>{
+const t=(performance.now()-t0)/T;
+c.fillStyle="#02010a";c.fillRect(0,0,W,Hh);
+for(const s of st){const z=1+t*s[3]*1.5;c.fillStyle=`rgba(255,255,255,${0.4+0.6*s[3]})`;c.fillRect(W/2+(s[0]-W/2)*z,Hh/2+(s[1]-Hh/2)*z,s[2],s[2]);}
+// home: a blue-green world falling away below
+const er=Hh*1.1*(1-t*0.75),ey=Hh*1.25+t*Hh*0.6;
+let g=c.createRadialGradient(W*0.35,ey-er*0.3,er*0.1,W*0.35,ey,er);g.addColorStop(0,"#5ac8ff");g.addColorStop(0.6,"#2a7a4a");g.addColorStop(1,"#0a1a2a");
+c.fillStyle=g;c.beginPath();c.arc(W*0.35,ey,er,0,7);c.fill();
+// theirs: a violet world, growing ahead
+const pr=Hh*(0.04+0.22*t*t),px=W*0.7,py=Hh*0.36;
+g=c.createRadialGradient(px-pr*0.3,py-pr*0.3,pr*0.1,px,py,pr);g.addColorStop(0,"#e8c8ff");g.addColorStop(0.5,"#8a4aff");g.addColorStop(1,"#2a0a4a");
+c.fillStyle=g;c.beginPath();c.arc(px,py,pr,0,7);c.fill();
+c.strokeStyle="rgba(200,150,255,.5)";c.lineWidth=Math.max(1,pr*0.06);c.beginPath();c.ellipse(px,py,pr*1.7,pr*0.35,-0.3,0,7);c.stroke();
+// the ship, small and bright, heading for it
+const sx=W*(0.42+0.2*t),sy=Hh*(0.62-0.2*t),ss=W*0.03*(1-t*0.5);
+c.fillStyle="#c8d0e0";c.beginPath();c.ellipse(sx,sy,ss,ss*0.32,-0.35,0,7);c.fill();
+c.fillStyle="#d8b0ff";c.beginPath();c.ellipse(sx-ss*1.1,sy+ss*0.4,ss*0.5,ss*0.12,-0.35,0,7);c.fill();
+// the words
+c.textAlign="center";
+const a=clamp((t-0.35)*3,0,1),b=clamp((t-0.6)*3,0,1);
+c.fillStyle=`rgba(244,239,255,${a})`;c.font=`700 ${Math.round(W*0.034)}px ${getComputedStyle(document.body).getPropertyValue("--owslab")||"serif"},serif`;
+c.fillText("CHAPTER 1 COMPLETE · ALIEN ATTACK",W/2,Hh*0.16);
+c.fillStyle=`rgba(200,160,255,${b})`;c.font=`600 ${Math.round(W*0.02)}px system-ui,sans-serif`;
+c.fillText("Next: their home planet",W/2,Hh*0.16+W*0.034);
+if(t<1)requestAnimationFrame(frame);
+else{cv.style.opacity=0;setTimeout(()=>{cv.remove();ALN.spaceT=0;},800);done();}
+};
+requestAnimationFrame(frame);
+}
+// ---- every frame ----
+function alnTick(dt){
+if(MODE!=="outlaw"|| !OWS.on||builtMap!=="wilds"|| !player)return;
+const P=player,st=ALN.st;
+ALN.t+=dt;
+if(ALN.flash>0){ALN.flash=Math.max(0,ALN.flash-dt*0.8);alnFlash(ALN.flash);}
+else if(document.getElementById("alnflash"))alnFlash(0);
+alnCutTick(dt);
+if(ALN.spaceT&&P){P.vel.set(0,0,0);P.protT=Math.max(P.protT||0,time+1);}
+// it begins some time after your first day, once a run, until you have seen it through
+if(st==="idle"){
+if(OW_REC.alnDone||OWS.alnOff)return;
+const ok=((OWS.day||1)>=2||(OWS.jobs||0)>=4)&&owNightK()<0.4&& !OW_DLG&&state==="play"&&OWS.enterT>5;
+if(ok&&Math.random()<dt/90)alnGo();
+return;
+}
+// the cages on the hostages
+if(ALN.held&&OWN.vilKey===ALN.vk){
+let i=0;
+for(const v of OWN.vils){
+if(!v.alive||(v.ow&&v.ow.free))continue;
+const c=ALN.cages[i]||(ALN.cages[i]=alnCage());
+c.visible=true;
+c.position.set(v.pos.x,v.pos.y,v.pos.z);
+c.rotation.y+=dt;
+i++;
+}
+for(;i<ALN.cages.length;i++)ALN.cages[i].visible=false;
+}else for(const c of ALN.cages)c.visible=false;
+const d=(p)=>Math.hypot(P.pos.x-p.x,P.pos.z-p.z);
+if(st==="land"){
+const k=clamp(ALN.t/12,0,1),e=1-Math.pow(1-k,3);
+const U=ALN.ufo;
+U.position.set(ALN.S.x,ALN.S.y+3.4+(1-e)*136,ALN.S.z);
+U.rotation.y+=dt*(1.6-e);
+U.userData.cone.scale.set(1,2.6,1);U.userData.cone.position.y=-3;
+U.userData.cone.visible=k<1;
+U.userData.lights.forEach((l,i)=>{l.visible=((time*6+i)|0)%3!==0;});
+if(k>=1&&ALN.t>13){ALN.st="out";ALN.t=0;alnDecor(6);sfx("alnhum",0.5);}
+}else if(st==="out"){
+const yaw=Math.atan2(ALN.V.x-ALN.S.x,ALN.V.z-ALN.S.z),
+k=clamp(ALN.t/5,0,1);
+ALN.G.x=ALN.S.x+Math.sin(yaw)*(3+k*9);ALN.G.z=ALN.S.z+Math.cos(yaw)*(3+k*9);ALN.G.y=alnGround(ALN.G.x,ALN.G.z,ALN.S.y+1);
+alnDecorAt(ALN.G.x,ALN.G.z,yaw,true);
+if(ALN.t>5){
+ALN.st="march";ALN.t=0;
+}
+}else if(st==="march"){
+// the landing craft goes up and is gone: it simply vanishes
+const U=ALN.ufo;
+if(U&&U.visible){
+const k=clamp(ALN.t/6,0,1);
+U.position.y=ALN.S.y+3.4+k*k*40;
+U.rotation.y+=dt*2;
+alnFade(U,k<0.6?1:Math.max(0,1-(k-0.6)/0.4)*(0.5+0.5*Math.abs(Math.sin(ALN.t*30))));
+if(k>=1){alnFade(U,0);if(d(ALN.S)<220){banner(`It vanished into thin air<br><small style="font-family:var(--hud);font-size:15px">The aliens it left behind are walking to ${owVilName(ALN.vk)}</small>`,ALN_COL);bannerT=3.2;}}
+}
+const V=ALN.V,dx=V.x-ALN.G.x,dz=V.z-ALN.G.z,dd=Math.hypot(dx,dz);
+const sp=2.8*dt;
+if(dd>0.1){ALN.G.x+=dx/dd*Math.min(sp,dd);ALN.G.z+=dz/dd*Math.min(sp,dd);ALN.G.y=alnGround(ALN.G.x,ALN.G.z,ALN.G.y+1);}
+alnDecorAt(ALN.G.x,ALN.G.z,Math.atan2(dx,dz),true);
+// caught on the way
+if(d(ALN.G)<38&&Math.abs(P.pos.y-ALN.G.y)<12){
+const ps=ALN.decor.map((r)=>r.g.position.clone());
+alnDecorOff();
+alnFightHere(ALN.G.x,ALN.G.y,ALN.G.z,6,"field");
+ALN.us.forEach((u,i)=>{const q=ps[i];if(q){u.pos.set(q.x,q.y,q.z);u.mesh.position.copy(u.pos);}u.ow.alert=true;});
+kpop("ALIENS","they turn on you",ALN_COL);
+sfx("alnvoice",0.5);
+return;
+}
+if(dd<V.r+4){
+alnDecorOff();
+ALN.st="hold";ALN.t=0;ALN.held=true;
+banner(`The aliens have taken ${owVilName(ALN.vk)}<br><small style="font-family:var(--hud);font-size:15px">The people are being held hostage</small>`,ALN_COL);
+bannerT=4;
+sfx("alarm",0.35);
+ALN.asked="";
+}
+}else if(st==="hold"){
+if(OWN.vilKey!==ALN.vk&&OWS.zone===ALN.vk)alnAsk("hold","Hostages in "+owVilName(ALN.vk),`Aliens hold the people of <b>${owVilName(ALN.vk)}</b> in cages of green light.`);
+if(OWN.vilKey===ALN.vk&&d(ALN.V)<120){
+alnFightHere(ALN.V.x,ALN.V.y,ALN.V.z,6,"vil");
+alnAsk("hold","Hostages in "+owVilName(ALN.vk),`Aliens hold the people of <b>${owVilName(ALN.vk)}</b> in cages of green light.`);
+}
+}else if(st==="fight"){
+const L=alnLive(),killed=ALN.n0-L.length;
+if(L.length<=2&&killed>=Math.min(3,ALN.n0)&& !ALN.cut&& !OW_DLG)alnTalk();
+}else if(st==="retreat"){
+// the last of them run for the beam, and go up it
+for(const u of alnLive()){
+const db=Math.hypot(u.pos.x-ALN.B.x,u.pos.z-ALN.B.z);
+const o=u.ow;
+o.rT=(o.rT||0)+dt;
+if(db<3||o.rT>40){
+try{for(let q=0;q<20;q++){_bv.set((Math.random()-0.5)*1.5,4+Math.random()*6,(Math.random()-0.5)*1.5);spawnBit(_owe.set(u.pos.x,u.pos.y+1,u.pos.z),0xd8b0ff,_bv,1.2,0.1,false,true,-6);}}catch(_){}
+owFree(u);
+sfx("alnbeam",0.35);
+continue;
+}
+// stuck: a step at a time
+if(o.rLast!==undefined&&Math.hypot(u.pos.x-o.rLast[0],u.pos.z-o.rLast[1])<0.02*dt*60){
+o.rStk=(o.rStk||0)+dt;
+if(o.rStk>2.5){const s=Math.min(3,db-2);u.pos.x+=(ALN.B.x-u.pos.x)/db*s;u.pos.z+=(ALN.B.z-u.pos.z)/db*s;u.pos.y=alnGround(u.pos.x,u.pos.z,u.pos.y+1);o.rStk=0;}
+}else o.rStk=0;
+o.rLast=[u.pos.x,u.pos.z];
+}
+if(ALN.beam){ALN.beam.rotation.y+=dt;const k=0.18+0.06*Math.sin(time*5);ALN.beam.userData.m[0].opacity=k;}
+if(owQNear(P,ALN.B,2.4,4)&& !ALN.cut)alnLift();
+else if(!(OWS.job&&OWS.job.kind==="aln")&&d(ALN.B)<60)alnAsk("beam","A beam of light","The aliens walked into a beam of light and were gone. Something is up there that nobody can see.");
+}else if(st==="ship"){
+P.protT=Math.max(P.protT||0,0);
+OWS.calm=Math.max(OWS.calm||0,1e5);
+// fell out (or the floor went): put back
+const I=ALN.I;
+if(P.pos.y<I.Y0/2-6){P.pos.set(I.start.x,I.start.y+0.2,I.start.z);P.vel.set(0,0,0);}
+if(!alnLive().length&& !ALN.cut)alnDecloak();
+}else if(st==="helm"){
+if(owQNear(P,ALN.I.helm,2.6,3)&& !ALN.cut&& !OW_DLG)alnLaunch();
+}
+}
+owTick=((f)=>
+function(dt){
+const r=f.apply(this,arguments);
+try{alnTick(dt);}catch(e){ALN.err=String((e&&e.stack)||e).slice(0,300);}
+return r;
+})(owTick);
+// the running ones do not fight, and story aliens never wander off
+owHunterDecide=((f)=>
+function(b){
+if(b&&b.ow&&b.ow.alnRun){b.goal.set(ALN.B.x,ALN.B.y,ALN.B.z);b.target=null;b.los=false;b.lmsMode="roam";b.fireCD=Math.max(b.fireCD||0,0.5);return;}
+if(b&&b.ow&&b.ow.aln&&ALN.cut){b.goal.copy(b.pos);b.target=null;b.los=false;b.fireCD=Math.max(b.fireCD||0,1);return;}
+return f.apply(this,arguments);
+})(owHunterDecide);
+owHunterPost=((f)=>function(b,dt){if(b&&b.ow&&b.ow.aln)return;return f.apply(this,arguments);})(owHunterPost);
+// the people held hostage cannot talk, and after you free them they never stop telling you how good you are
+const ALN_PRAISE=[
+"There's the hero who ran the green men off! Best shot this side of the sky.",
+"You saved us from the aliens. Nobody shoots like you. Nobody.",
+"My kids play 'the stranger and the sky-men' every day. You always win.",
+"Went up into their ship, they say. Came back down a legend.",
+"Anything for you, friend. Anything. You're the best there is.",
+"I tell everyone who passes: the finest gun in the land saved my life.",
+"Look at you! Still the bravest soul I ever met.",
+"When the lights came down, you didn't run. You never run. That's why you're the best.",
+];
+owTalk=((f)=>
+function(v){
+try{
+if(MODE==="outlaw"&&ALN.held&&OWN.vilKey===ALN.vk&&v&&v.ow){
+owDialog({vil:true,title:v.name,sub:`<span>"${v.ow.role==="trader"?"Shop's shut. The green ones are watching.":"Shh! They're watching us. Get us out of here!"}"</span>`,cards:[{title:"I'm on it",art:owIcon("gun","#e8e4d4",72)}],pick:()=>false});
+return;
+}
+if(OW_REC.alnHero&&v&&v.ow&&v.ow.role!=="trader"){
+const sv={e:OW_SAY.elder,f:OW_SAY.folk};
+OW_SAY.elder=ALN_PRAISE;OW_SAY.folk=ALN_PRAISE;
+try{return f.apply(this,arguments);}finally{OW_SAY.elder=sv.e;OW_SAY.folk=sv.f;}
+}
+}catch(_){}
+return f.apply(this,arguments);
+})(owTalk);
+// a new run: the story waits to begin again (unless you have seen it through)
+function alnReset(){
+for(const k of["ufo","beam","hull"])if(ALN[k]){ALN[k].visible=false;ALN[k]=null;}
+for(const c of ALN.cages)c.visible=false;
+alnDecorOff();
+for(const u of ALN.us)if(u.ow&& !u.ow.free)owFree(u);
+Object.assign(ALN,{st:"idle",t:0,us:[],cages:[],cut:null,cam:null,held:false,asked:"",I:null,C:null});
+alnSub(null,"");
+}
+owNewRun=((f)=>function(){alnReset();return f.apply(this,arguments);})(owNewRun);
+clearWorld=((f)=>function(){try{alnReset();}catch(_){}return f.apply(this,arguments);})(clearWorld);
+
+// pop-ups (a level-up, a choice) wait until a cutscene is over
+owDialog=((f)=>function(d){if(ALN.cut||ALN.spaceT){ALN_DQ.push(d);return;}return f.apply(this,arguments);})(owDialog);
+owTick=((f)=>function(dt){const r=f.apply(this,arguments);try{if(ALN_DQ.length&& !ALN.cut&& !ALN.spaceT&& !OW_DLG){const d=ALN_DQ.shift();d.t0=performance.now();OW_DLG=d;hudCache.owdlg=null;}}catch(_){}return r;})(owTick);
+
+// inside the ship the sun cannot reach: a dim hall lit by its own strips
+viewPrep=((f)=>function(){const r=f.apply(this,arguments);try{if((ALN.st==="ship"||ALN.st==="helm"||ALN.st==="decloak"&& !ALN.cam)&&ALN.I&&player&&player.pos.y>ALN.I.Y0/2-4&& !ALN.cam){sun.intensity*=0.12;fill.intensity*=0.4;hemi.intensity*=0.9;if(scene.fog){scene.fog.near=Math.max(scene.fog.near,150);scene.fog.far=Math.max(scene.fog.far,500);}}}catch(_){}return r;})(viewPrep);
+
 })();
 </script>
 </body>
