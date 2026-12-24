@@ -9335,6 +9335,9 @@ if(bn.y>0.7){vBU=bp.xz;ta=vec3(1.0,0.0,0.0);tb=vec3(0.0,0.0,1.0);}
 else if(bn.x>0.7){vBU=bp.zy;ta=vec3(0.0,0.0,1.0);tb=vec3(0.0,1.0,0.0);}
 else{vBU=bp.xy;ta=vec3(1.0,0.0,0.0);tb=vec3(0.0,1.0,0.0);}
 vBU*=0.5;
+#ifdef BT_UV
+vBU=uv*0.5;
+#endif
 #ifdef USE_INSTANCING
 ta=mat3(instanceMatrix)*ta;tb=mat3(instanceMatrix)*tb;
 #endif
@@ -23373,7 +23376,7 @@ if(!G|| !G.cas)return;
 if(!CASGEO)CASGEO=new THREE.BoxGeometry(1,1,1);
 let c=CAS.length<28?null:CAS[(CASI=(CASI+1)%CAS.length)];
 if(!c){
-const m=new THREE.Mesh(CASGEO,new THREE.MeshLambertMaterial({color:0xd9a441,emissive:0x2a1a00}));
+const m=new THREE.Mesh(CASGEO,propMat({color:0xd9a441,emissive:0x2a1a00}));
 scene.add(m);
 c={m,v:new V3(),life:0,tk:0};
 CAS.push(c);
@@ -23501,7 +23504,7 @@ const m=makeHeliMesh(0);
 m.g.scale.multiplyScalar(1.35);
 const crate=new THREE.Mesh(
 new THREE.BoxGeometry(1.4,1,1.4),
-new THREE.MeshLambertMaterial({color:0xffc845,emissive:0x5a3a00}),
+propMat({color:0xffc845,emissive:0x5a3a00}),
 );
 crate.position.y= -1.6/1.35;
 crate.scale.setScalar(1/1.35);
@@ -24603,53 +24606,15 @@ opacity:0.28,
 depthWrite:false,
 fog:false,
 });
-POT_CORK=new THREE.MeshLambertMaterial({color:0x9a6a3a,emissive:0x2a1a0a});
+POT_CORK=propMat({color:0x9a6a3a,emissive:0x2a1a0a});
 }
 const g=new THREE.Group(),
 b=new THREE.Group();
 const liq=new THREE.MeshBasicMaterial({color:D.liq,transparent:true,opacity:0.92,fog:false});
 const hi=new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0.75,fog:false});
 let top;
-if(D.shape==="flask"){
-const glass=new THREE.Mesh(new THREE.SphereGeometry(0.17,12,10),POT_GLASS);
-b.add(glass);
-const l=new THREE.Mesh(new THREE.SphereGeometry(0.145,12,10),liq);
-l.scale.set(1,0.78,1);
-l.position.y= -0.03;
-b.add(l);
-const neck=new THREE.Mesh(new THREE.CylinderGeometry(0.05,0.06,0.11,8),POT_GLASS);
-neck.position.y=0.2;
-b.add(neck);
-top=0.27;
-const shine=new THREE.Mesh(new THREE.BoxGeometry(0.03,0.07,0.02),hi);
-shine.position.set(-0.08,0.05,0.13);
-b.add(shine);
-}else{
-const glass=new THREE.Mesh(new THREE.CylinderGeometry(0.12,0.13,0.3,10),POT_GLASS);
-b.add(glass);
-const l=new THREE.Mesh(new THREE.CylinderGeometry(0.105,0.115,0.22,10),liq);
-l.position.y= -0.035;
-b.add(l);
-const sh=new THREE.Mesh(new THREE.CylinderGeometry(0.06,0.12,0.07,10),POT_GLASS);
-sh.position.y=0.185;
-b.add(sh);
-const neck=new THREE.Mesh(new THREE.CylinderGeometry(0.05,0.05,0.09,8),POT_GLASS);
-neck.position.y=0.26;
-b.add(neck);
-top=0.33;
-const shine=new THREE.Mesh(new THREE.BoxGeometry(0.025,0.16,0.02),hi);
-shine.position.set(-0.07,0.02,0.11);
-b.add(shine);
-const em=new THREE.Mesh(
-new THREE.BoxGeometry(0.08,0.09,0.02),
-new THREE.MeshBasicMaterial({color:0xffffff,fog:false}),
-);
-em.position.set(0,-0.03,0.12);
-b.add(em);
-}
-const cork=new THREE.Mesh(new THREE.CylinderGeometry(0.055,0.05,0.07,8),POT_CORK);
-cork.position.y=top;
-b.add(cork);
+b.add(propBottle(D,D.shape==="flask"));
+
 const bub=[];
 for(let i=0;i<3;i++){
 const m=new THREE.Mesh(new THREE.BoxGeometry(0.025,0.025,0.025),hi);
@@ -27672,7 +27637,7 @@ function burRock(x,z,yf,yc,delay){
 if(!BURX.ringG){
 BURX.ringG=new THREE.RingGeometry(1.5,2.1,24);
 BURX.rockG=new THREE.BoxGeometry(1.4,1.6,1.4);
-BURX.rockM=new THREE.MeshLambertMaterial({color:0x6a5c50});
+BURX.rockM=propMat({color:0x6a5c50});
 }
 const ring=new THREE.Mesh(
 BURX.ringG,
@@ -30670,31 +30635,7 @@ function dynAdd(x,z){
 const y=groundAt(x,z,3);
 const grp=new THREE.Group();
 grp.position.set(x,y,z);
-const stickG=new THREE.CylinderGeometry(0.09,0.09,0.62,8),
-stickM=new THREE.MeshLambertMaterial({color:0xc8281e}),
-tapeM=new THREE.MeshLambertMaterial({color:0x2a2a2a});
-for(const[a,b]of[
-[-0.1,0],
-[0.1,0],
-[0,0.16],
-]){
-const s=new THREE.Mesh(stickG,stickM);
-s.position.set(a,0.32,b);
-grp.add(s);
-}
-const tape=new THREE.Mesh(new THREE.BoxGeometry(0.36,0.08,0.34),tapeM);
-tape.position.y=0.36;
-grp.add(tape);
-const box=new THREE.Mesh(new THREE.BoxGeometry(0.34,0.18,0.12),tapeM);
-box.position.set(0,0.5,-0.14);
-grp.add(box);
-const fuse=new THREE.Mesh(
-new THREE.CylinderGeometry(0.015,0.015,0.35,4),
-new THREE.MeshBasicMaterial({color:0x8a7a5a}),
-);
-fuse.position.set(0,0.78,0);
-fuse.rotation.z=0.4;
-grp.add(fuse);
+grp.add(propDynamite());
 const cv=document.createElement("canvas");
 cv.width=192;
 cv.height=96;
@@ -31210,8 +31151,8 @@ let PLANE_PARTS=null;
 function planeParts(){
 const W=0xe8eaee,
 Rd=0xd83a2a,
-D=0x2a2d34,
-GL=0x9fd4dc;
+D=0x4a545f,
+GL=0x8fe4f4;
 const b=new Part();
 b.ell(0,7,0,5,5,30,W);
 b.paint((x,y,z)=>z< -12&&z> -23&&y>8,GL);
@@ -31222,12 +31163,12 @@ b.fill(-1,10,20,2,22,30,Rd);
 b.fill(-12,9,22,13,10,30,W);
 b.fill(-10,-1,-12,-8,3,-8,D);
 b.fill(8,-1,-12,10,3,-8,D);
-b.fill(-1,-1,22,1,3,25,D);
+b.fill(-10,3,-11,-8,6,-9,D);b.fill(8,3,-11,10,6,-9,D);b.fill(-1,-1,22,1,3,25,D);
 b.ell(0,7,-30,2.5,2.5,3,D);
 const rotor=new Part();
 rotor.fill(-1,0,-1,2,2,2,D);
-rotor.fill(-12,0,-1,13,1,2,0x2a2d26);
-rotor.fill(-1,0,-12,2,1,13,0x2a2d26);
+rotor.fill(-12,0,-1,13,1,2,0x39424c);
+rotor.fill(-1,0,-12,2,1,13,0x39424c);
 return{b:partGeo(b,0.05),rotor:partGeo(rotor,0.04)};
 }
 function cityPlane(){
@@ -36276,8 +36217,8 @@ const SU=0.058,
 JU=0.125,
 FU=0.075;
 const ARMOR=[
-[0x5f9e45,0x8cc96e,0x2f4f24],
-[0xd4843a,0xf2b06a,0x7a4a20],
+[0x68b045,0x9fdc74,0x336028],
+[0xec8f38,0xffba6c,0x8a4f20],
 ];
 function ensureTeamStyle(t){
 if(TEAMCOL[t]!==undefined&&ARMOR[t])return;
@@ -36295,13 +36236,13 @@ const SOLDIER=[];
 function soldierParts(team,look){
 const[A,A2,Tr]=look&&OUTFITS[look.o]&&OUTFITS[look.o].c?OUTFITS[look.o].c:ARMOR[team],
 TC=TEAMCOL[team];
-const S=0x25292a,
-S2=0x343a37,
-V=0x132a35,
-VG=0x7fdcec,
-MT=0x9a9f96,
-G1=0x1b1e1a,
-G2=0x2e332c,
+const S=0x3c4650,
+S2=0x4d5863,
+V=0x1d5468,
+VG=0xb4f6ff,
+MT=0xb4bec8,
+G1=0x4a545f,
+G2=0x7a8590,
 SOLE=0x141513;
 const body=new Part(),
 L=new Part(),
@@ -36310,55 +36251,55 @@ for(const[P,x0]of[
 [L,-5],
 [Rt,1],
 ]){
-P.rbox(x0,8,-2,x0+4,15,2,S);
-P.rbox(x0,9,-3,x0+4,14,0,A);
+P.fill(x0,8,-2,x0+4,15,2,S);
+P.fill(x0,9,-3,x0+4,14,0,A);
 P.fill(x0+1,13,-3,x0+3,14,-2,A2);
-P.rbox(x0,6,-4,x0+4,9,0,A2);
+P.fill(x0,6,-4,x0+4,9,0,A2);
 P.fill(x0+1,7,-4,x0+3,8,-3,Tr);
-P.rbox(x0,2,-2,x0+4,7,2,S);
-P.rbox(x0,2,-3,x0+4,6,0,A);
-P.rbox(x0,0,-5,x0+4,3,3,Tr);
+P.fill(x0,2,-2,x0+4,7,2,S);
+P.fill(x0,2,-3,x0+4,6,0,A);
+P.fill(x0,0,-5,x0+4,3,3,Tr);
 P.fill(x0,0,-5,x0+4,1,3,SOLE);
 P.fill(x0+1,2,-5,x0+3,3,-4,A2);
 P.shift(0,-14,0);
 }
-body.rbox(-5,14,-3,5,17,3,S2);
+body.fill(-5,14,-3,5,17,3,S2);
 body.fill(-5,15,-4,5,16,3,Tr);
 body.fill(-1,15,-5,1,16,-4,MT);
-body.rbox(-7,13,-5,-4,16,-1,Tr);
-body.rbox(4,13,-5,7,16,-1,Tr);
-body.rbox(-7,10,-2,-4,15,2,A);
-body.rbox(4,10,-2,7,15,2,A);
-body.rbox(-5,16,-3,5,25,3,S);
-body.rbox(-6,18,-5,6,25,-1,A);
-body.rbox(-5,21,-6,5,25,-3,A2);
+body.fill(-7,13,-5,-4,16,-1,Tr);
+body.fill(4,13,-5,7,16,-1,Tr);
+body.fill(-7,10,-2,-4,15,2,A);
+body.fill(4,10,-2,7,15,2,A);
+body.fill(-5,16,-3,5,25,3,S);
+body.fill(-6,18,-5,6,25,-1,A);
+body.fill(-5,21,-6,5,25,-3,A2);
 body.fill(-1,18,-5,1,22,-4,Tr);
-body.rbox(-4,16,-4,4,18,-2,A);
+body.fill(-4,16,-4,4,18,-2,A);
 body.fill(-4,17,-5,-1,18,-4,A2);
 body.fill(1,17,-5,4,18,-4,A2);
 body.fill(-4,23,-7,-1,24,-6,TC);
-body.rbox(-6,17,1,6,25,4,A);
-body.rbox(-5,15,4,5,24,8,Tr);
+body.fill(-6,17,1,6,25,4,A);
+body.fill(-5,15,4,5,24,8,Tr);
 body.fill(-4,17,8,4,18,9,MT);
 body.fill(-4,21,8,4,22,9,MT);
 body.fill(-2,19,8,2,20,9,TC);
 body.fill(3,24,5,4,34,6,G1);
 body.fill(3,34,5,4,35,6,TC);
-body.rbox(-4,25,-3,4,26,3,Tr);
+body.fill(-4,25,-3,4,26,3,Tr);
 body.fill(-2,26,-2,2,27,2,S);
-body.rbox(-11,21,-4,-5,26,3,A);
+body.fill(-11,21,-4,-5,26,3,A);
 body.fill(-11,25,-3,-5,26,2,A2);
 body.fill(-11,21,-4,-5,22,3,Tr);
 body.fill(-11,23,-4,-10,24,3,TC);
-body.rbox(5,21,-4,11,26,3,A);
+body.fill(5,21,-4,11,26,3,A);
 body.fill(5,25,-3,11,26,2,A2);
 body.fill(5,21,-4,11,22,3,Tr);
 body.fill(10,23,-4,11,24,3,TC);
-body.rbox(5,17,-17,9,21,3,G1);
+body.fill(5,17,-17,9,21,3,G1);
 body.fill(6,18,-25,8,20,-17,G2);
 body.fill(5,17,-26,9,21,-25,G1);
 body.fill(5,12,-10,9,17,-7,G2);
-body.rbox(5,15,3,9,20,9,G1);
+body.fill(5,15,3,9,20,9,G1);
 body.fill(6,21,-13,8,23,-5,G2);
 body.fill(6,21,-14,8,23,-13,VG);
 body.fill(5,20,-16,9,21,-9,TC);
@@ -36381,7 +36322,7 @@ body.fill(4,28,-1,6,31,2,Tr);
 body.fill(5,30,-2,6,31,-1,TC);
 body.fill(-3,26,3,3,28,5,Tr);
 if(look&&look.h)drawHat(body,look.h);
-return{body:partGeo(body,0.05,6),L:partGeo(L,0.05,6),R:partGeo(Rt,0.05,6),src:[body.m,L.m,Rt.m]};
+return{body:partGeo(body,0.025,6),L:partGeo(L,0.025,6),R:partGeo(Rt,0.025,6),src:[body.m,L.m,Rt.m]};
 }
 const OUTLINE_MAT=[];
 for(let t=0;t<20;t++)
@@ -36430,7 +36371,7 @@ scene.add(g);
 return{g,legs,parts,outline,src:P,shared:[P.body,P.L,P.R]};
 }
 const JEEP_PARTS=[];
-function jeepParts(team){
+function jeepParts0(team){
 const O=0x4a5a2b,
 O2=0x56683a,
 D=0x22251c,
@@ -36507,7 +36448,7 @@ return{g,gun,wheels,parts};
 }
 const TANK_PARTS=[],
 ATV_PARTS=[];
-function tankParts(team){
+function tankParts0(team){
 const A=0x4f5a3a,
 A2=0x5a6644,
 D=0x22251c,
@@ -36564,7 +36505,7 @@ g.add(gun);
 scene.add(g);
 return{g,gun,barrel,wheels:[],parts:[body,tm,bm]};
 }
-function atvParts(team){
+function atvParts0(team){
 const F=0x2e3330,
 TC=TEAMCOL[team],
 D=0x1e211b,
@@ -36661,9 +36602,9 @@ const rope=new THREE.Line(ropeGeo,new THREE.LineBasicMaterial({color:0xd9d2bd}))
 rope.frustumCulled=false;
 rope.visible=false;
 const hookTip={visible:false,position:new V3()};
-const HK_STEEL=new THREE.MeshPhongMaterial({color:0x8d949c,shininess:90,specular:0xffffff}),
-HK_DARK=new THREE.MeshPhongMaterial({color:0x3a3f46,shininess:60,specular:0x888888}),
-HK_GOLD=new THREE.MeshPhongMaterial({color:0xffc23a,shininess:110,specular:0xfff0c0,emissive:0x3a2400});
+const HK_STEEL=propMat({color:0x8d949c,shininess:90,specular:0xffffff}),
+HK_DARK=propMat({color:0x3a3f46,shininess:60,specular:0x888888}),
+HK_GOLD=propMat({color:0xffc23a,shininess:110,specular:0xfff0c0,emissive:0x3a2400});
 const HK_LINK=new THREE.BoxGeometry(1,1,1);
 const HK_N=90;
 function makeHook(){
@@ -36976,17 +36917,17 @@ carrierBeams.push({g,outer,core});
 let FLAG_GEO=null;
 const HELI_PARTS=[];
 function heliParts(team){
-const B=0x3f4f2e,
-B2=0x4b5c38,
-D=0x22251c,
+const B=teamPaint(team)[0],
+B2=teamPaint(team)[1],
+D=0x39424c,
 TC=TEAMCOL[team],
-GL=0x9fd4dc;
+GL=0x8fe4f4;
 const b=new Part();
 b.ell(0,6,-2,8,6,16,B);
 b.ell(0,7,-12,6.5,5,9,B2);
 b.paint((x,y,z)=>z< -10&&y>6&&Math.hypot(x+0.5,z+15)<9&&y<13,GL);
 b.paint((x,y,z)=>y<=1&&z> -14,D);
-b.paint((x,y,z)=>y===7&&z> -6&&z<12,TC);
+b.paint((x,y,z)=>y===7&&z> -6&&z<12,0xf6efd8);b.paint((x,y,z)=>(z===-8||z===-7)&&y>1&&y<13,D);b.paint((x,y,z)=>y===3&&z> -8&&z<14,teamPaint(team)[2]);b.paint((x,y,z)=>z>=20&&z<=23,0xf6efd8);b.paint((x,y,z)=>x>5&&y>=6&&y<=10&&z>=-5&&z<=2,GL);b.paint((x,y,z)=>x< -6&&y>=6&&y<=10&&z>=-5&&z<=2,GL);
 b.cap(0,8,10,0,11,34,2.6,B);
 b.fill(-1,11,30,2,19,36,B2);
 b.fill(-1,8,33,2,12,36,B2);
@@ -37006,12 +36947,12 @@ b.fill(-9,5,2,-7,7,4,D);
 b.fill(7,5,2,9,7,4,D);
 const rotor=new Part();
 rotor.fill(-1,0,-1,2,2,2,D);
-rotor.fill(-30,0,-1,31,1,2,0x2a2d26);
-rotor.fill(-1,0,-30,2,1,31,0x2a2d26);
-rotor.paint((x,y,z)=>Math.abs(x)>26||Math.abs(z)>26,TC);
+rotor.fill(-30,0,-1,31,1,2,0x4a545f);
+rotor.fill(-1,0,-30,2,1,31,0x4a545f);
+rotor.paint((x,y,z)=>Math.abs(x)>26||Math.abs(z)>26,0xf4bd3a);
 const tail=new Part();
-tail.fill(-1,-8,-1,2,9,1,0x2a2d26);
-tail.fill(-8,-1,-1,9,2,1,0x2a2d26);
+tail.fill(-1,-8,-1,2,9,1,0x4a545f);
+tail.fill(-8,-1,-1,9,2,1,0x4a545f);
 return{b:partGeo(b,0.05),rotor:partGeo(rotor,0.04),tail:partGeo(tail,0.04)};
 }
 function makeHeliMesh(team){
@@ -37044,24 +36985,24 @@ BIT_MAX=5400;
 let drills=[];
 const DRILL_PARTS=[];
 function drillParts(team){
-const Y=0xd8a52a,
-Y2=0xb8891e,
-D=0x22251c,
-MT=0x8a8f86,
+const Y=0xf4bd3a,
+Y2=0xdb9a2c,
+D=0x39424c,
+MT=0xc3ccd4,
 TC=TEAMCOL[team],
-GL=0x9fd4dc;
+GL=0x8fe4f4;
 const b=new Part();
 b.fill(-5,-2,-7,6,5,11,Y);
 b.fill(-5,5,-2,6,7,8,Y2);
 b.fill(-7,-4,-9,-5,0,11,D);
 b.fill(5,-4,-9,7,0,11,D);
-b.paint((x,y,z)=>(x< -5||x>=5)&&y>= -4&&y<0&&((z+9)&3)===0,0x3a3e36);
+b.paint((x,y,z)=>(x< -5||x>=5)&&y>= -4&&y<0&&((z+9)&3)===0,0x5a656f);
 b.fill(-4,4,-2,5,5,8,TC);
 b.fill(-5,1,-7,6,2,11,TC);
-b.fill(-3,7,0,4,10,7,Y2);
+b.paint((x,y,z)=>(z===10||z===-7)&&y<5&&x>=-5&&x<6&&((x+y+40)%4)<2,D);b.fill(-3,7,0,4,10,7,Y2);b.fill(-4,10,-1,5,11,8,Y);
 b.paint((x,y,z)=>y>=8&&y<10&&(z===0||x=== -3||x===3),GL);
 b.fill(2,7,8,4,13,10,MT);
-b.fill(2,13,8,4,14,10,0x2a2a26);
+b.fill(2,13,8,4,14,10,0xe0432f);
 b.fill(-4,2,-8,-2,4,-7,0xfff3b0);
 b.fill(3,2,-8,5,4,-7,0xfff3b0);
 b.fill(-2,0,-9,3,3,-7,D);
@@ -37075,7 +37016,7 @@ const d=Math.hypot(x+0.5,y+0.5);
 if(d<=r){
 const ang=Math.atan2(y+0.5,x+0.5);
 const spiral=((((ang/(Math.PI*2))*3+z*0.35)%1)+1)%1<0.3;
-bit.set(x,y,-z,z===0?D:spiral?0x5a5e58:d>r-1.2?MT:0x6e736a);
+bit.set(x,y,-z,z===0?D:spiral?0x66717d:d>r-1.2?MT:0x97a2ad);
 }
 }
 }
@@ -37775,10 +37716,10 @@ const bombs=[];
 function dropBomb(h,owner){
 if(!BOMB_GEO){
 const p=new Part();
-p.ell(0,0,0,3,3,5,0x2b2d2a);
-p.fill(-1,3,3,2,5,6,0x3a3d36);
-p.fill(-4,-1,3,5,1,6,0x3a3d36);
-p.paint((x,y,z)=>y>=1&&x<=0&&z< -2,0x55594f);
+p.ell(0,0,0,3,3,5,0x4a545f);
+p.fill(-1,3,3,2,5,6,0x39424c);
+p.fill(-4,-1,3,5,1,6,0x39424c);
+p.paint((x,y,z)=>y>=1&&x<=0&&z< -2,0x6a747e);
 p.paint((x,y,z)=>Math.hypot(x+0.5,y+0.5)<1.6&&z< -4,0xff6a3a);
 BOMB_GEO=partGeo(p,0.05);
 }
@@ -38557,9 +38498,7 @@ const vmFists=new THREE.Group();
 {
 const mk=(sx)=>{
 const g=new Part(2);
-g.cap(sx*5,-6,-6,sx*9,-12,8,4,SLEEVE);
-g.ell(sx*5,-6,-6,4.5,4,4.5,GLOVE);
-g.fill(sx*5-2,-5,-10,sx*5+2,-3,-7,GLOVE);
+g.cap(sx*7,-9,1,sx*9,-12,8,4.3,0x46698c);g.cap(sx*6.4,-8.4,-1,sx*7,-9,1.5,4.6,0x2f4a66);g.ell(sx*5,-6,-6,4.5,4.2,4.8,0x9a6236);g.paint((x,y,z)=>z<=-8&&(y&1)===0&&y<-4,0x74451f);
 return geoMesh(partGeo(g,0.06),0.015);
 };
 const L=mk(-1),
@@ -39654,7 +39593,7 @@ scene.remove(crate);
 g.add(crate);
 const chute=new THREE.Mesh(
 new THREE.BoxGeometry(3.4,0.5,3.4),
-new THREE.MeshLambertMaterial({color:0x4fa8ff}),
+propMat({color:0x4fa8ff}),
 );
 chute.position.y=4.2;
 g.add(chute);
@@ -39701,13 +39640,13 @@ function vehChute(){
 const g=new THREE.Group();
 const top=new THREE.Mesh(
 new THREE.BoxGeometry(5.2,0.6,5.2),
-new THREE.MeshLambertMaterial({color:0xffa245}),
+propMat({color:0xffa245}),
 );
 top.position.y=6.2;
 g.add(top);
 const mid=new THREE.Mesh(
 new THREE.BoxGeometry(3.6,0.6,3.6),
-new THREE.MeshLambertMaterial({color:0xf3ecd6}),
+propMat({color:0xf3ecd6}),
 );
 mid.position.y=6.8;
 g.add(mid);
@@ -40043,24 +39982,14 @@ itemGeo=null,
 chestHumT=0;
 function makeChestMesh(bias){
 if(!chestGeo){
-const p=new Part();
-p.rbox(-4,0,-3,4,4,3,0x6b4a2a);
-p.fill(-4,1,-3,4,2,3,0x3a2a18);
-p.fill(-4,3,-4,4,4,-3,0x8a6436);
-p.fill(-1,2,-4,1,4,-3,0xd9b24a);
-chestGeo=partGeo(p,0.1);
-const q=new Part();
-q.rbox(-4,0,-3,4,2,3,0x7a5630);
-q.fill(-4,0,-3,4,1,3,0x5a3f22);
-q.fill(-4,1,-1,4,2,0,0xa37a3c);
-lidGeo=partGeo(q,0.1);
+[chestGeo,lidGeo]=chestParts();
 }
 const g=new THREE.Group();
-const body=geoMesh(chestGeo,0.1);
+const body=geoMesh(chestGeo,0.05);
 g.add(body);
 const lid=new THREE.Group();
 lid.position.set(0,0.4,0.3);
-const lm=geoMesh(lidGeo,0.1);
+const lm=geoMesh(lidGeo,0.05);
 lm.position.z= -0.3;
 lid.add(lm);
 g.add(lid);
@@ -40235,55 +40164,11 @@ ic.position.y=0.55;
 g.add(ic);
 g.userData.icon=ic;
 }else if(kind==="med"){
-box=new THREE.Group();
-const body=new THREE.Mesh(
-new THREE.BoxGeometry(0.46,0.24,0.32),
-new THREE.MeshLambertMaterial({color:0xd94a5a,emissive:0x5a1018}),
-);
-box.add(body);
-const w=new THREE.MeshBasicMaterial({color:0xffffff});
-for(const[sx,sz]of[
-[0.22,0.07],
-[0.07,0.22],
-]){
-const c=new THREE.Mesh(new THREE.BoxGeometry(sx,0.02,sz),w);
-c.position.y=0.13;
-box.add(c);
-}
-const latch=new THREE.Mesh(
-new THREE.BoxGeometry(0.1,0.06,0.03),
-new THREE.MeshBasicMaterial({color:0xd9d2bd}),
-);
-latch.position.set(0,0.02,0.17);
-box.add(latch);
+box=propMed();
 box.position.y=0.6;
 g.add(box);
 }else{
-box=new THREE.Group();
-const body=new THREE.Mesh(
-new THREE.BoxGeometry(0.38,0.2,0.28),
-new THREE.MeshLambertMaterial({color:0x4a4a3a}),
-);
-box.add(body);
-const lid=new THREE.Mesh(
-new THREE.BoxGeometry(0.4,0.06,0.3),
-new THREE.MeshLambertMaterial({color:col,emissive:col,emissiveIntensity:0.35}),
-);
-lid.position.y=0.13;
-box.add(lid);
-const b1=new THREE.Mesh(
-new THREE.CylinderGeometry(0.03,0.03,0.16,6),
-new THREE.MeshBasicMaterial({color:0xf2d27a}),
-);
-b1.rotation.z=1.2;
-b1.position.set(0.02,0.22,0);
-box.add(b1);
-const stripe=new THREE.Mesh(
-new THREE.BoxGeometry(0.39,0.05,0.29),
-new THREE.MeshBasicMaterial({color:0x23261d}),
-);
-stripe.position.y= -0.02;
-box.add(stripe);
+box=propAmmo(rar,col);
 box.position.y=0.6;
 g.add(box);
 }
@@ -43274,7 +43159,7 @@ if(u.gliding&& !u.isPlayer){
 if(!u.glider){
 const gm=new THREE.Mesh(
 new THREE.BoxGeometry(2.6,0.3,1.6),
-new THREE.MeshLambertMaterial({color:TEAMCOL[u.team]}),
+propMat({color:TEAMCOL[u.team]}),
 );
 scene.add(gm);
 u.glider=gm;
@@ -52476,7 +52361,7 @@ for(const[Q,x0]of[
 [L,-5],
 [Rt,1],
 ]){
-Q.rbox(x0,2,-2,x0+4,15,2,Tr);
+Q.fill(x0,2,-2,x0+4,15,2,Tr);
 Q.fill(x0,0,-3,x0+4,2,2,0x2a2018);
 Q.shift(0,-14,0);
 }
@@ -52603,7 +52488,7 @@ const OW_GEO={};
 function owMobGeo(type,pk){
 const key=type+"|"+pk;
 if(OW_GEO[key])return OW_GEO[key];
-const[A,D,E]=OW_MPAL[pk]||OW_MPAL.pass,
+const[A,D,E]=mobPal(OW_MPAL[pk]||OW_MPAL.pass),
 W=0xe8e0cc;
 const body=new Part(),
 L=new Part(),
@@ -54982,11 +54867,11 @@ try{
 const g=new THREE.Group(),
 b=new THREE.Mesh(
 new THREE.BoxGeometry(0.7,0.5,0.5),
-new THREE.MeshLambertMaterial({color:0x8a6436,emissive:0x3a2408}),
+propMat({color:0x8a6436,emissive:0x3a2408}),
 ),
 l=new THREE.Mesh(
 new THREE.BoxGeometry(0.74,0.12,0.54),
-new THREE.MeshLambertMaterial({color:0xffd166,emissive:0x7a5a10}),
+propMat({color:0xffd166,emissive:0x7a5a10}),
 );
 l.position.y=0.2;
 g.add(b);
@@ -60028,7 +59913,7 @@ function(type,pk){
 if(type!=="crab"&&type!=="worm"&&type!=="knight"&&type!=="wizard")return f.apply(this,arguments);
 const key=type+"|"+pk;
 if(OW_GEO[key])return OW_GEO[key];
-const[A,D,E]=OW_MPAL[pk]||OW_MPAL.pass,
+const[A,D,E]=mobPal(OW_MPAL[pk]||OW_MPAL.pass),
 W=0xe8e0cc;
 const body=new Part(),
 L=new Part(),
@@ -63611,7 +63496,7 @@ fn=OW_CREST[key];
 if(fn){
 const ck="crest|"+key;
 if(!OW_GEO[ck]){
-const[A,D,E]=OW_MPAL[pk],
+const[A,D,E]=mobPal(OW_MPAL[pk]),
 Q=new Part();
 fn(Q,A,D,E,0xe8e0cc);
 OW_GEO[ck]=partGeo(Q,0.05,6);
@@ -65415,33 +65300,9 @@ if(b)b.visible=false;
 }
 function owQPropMake(k){
 const g=new THREE.Group(),
-L=(c,e)=>new THREE.MeshLambertMaterial({color:c,emissive:e||0});
-if(k==="egg"){
-const s=new THREE.Mesh(new THREE.SphereGeometry(0.42,10,8),L(0xf2e6c4,0x5a4a20));
-s.scale.set(1,1.3,1);
-g.add(s);
-for(const[x,y,z]of[
-[0.3,0.2,0.2],
-[-0.25,-0.1,0.3],
-[0.1,0.35,-0.3],
-[-0.3,0.25,-0.15],
-]){
-const d=new THREE.Mesh(new THREE.SphereGeometry(0.1,6,5),L(0x8a5a3a));
-d.position.set(x,y,z);
-g.add(d);
-}
-}else if(k==="keg"){
-const b=new THREE.Mesh(new THREE.CylinderGeometry(0.42,0.42,0.9,10),L(0x7a4a22,0x1a0c04));
-g.add(b);
-for(const y of[-0.28,0.28]){
-const r=new THREE.Mesh(new THREE.CylinderGeometry(0.44,0.44,0.1,10),L(0x2a2420));
-r.position.y=y;
-g.add(r);
-}
-const f=new THREE.Mesh(new THREE.BoxGeometry(0.06,0.3,0.06),L(0xe8e0cc,0x6a6050));
-f.position.set(0.12,0.58,0);
-g.add(f);
-}
+L=(c,e)=>propMat({color:c,emissive:e||0});
+if(k==="egg")g.add(propEgg());
+else if(k==="keg")g.add(propKeg());
 g.visible=false;
 scene.add(g);
 return g;
@@ -65451,7 +65312,7 @@ try{
 let g=OWQ.fires[i];
 if(!g){
 g=OWQ.fires[i]=new THREE.Group();
-const L=(c,e)=>new THREE.MeshLambertMaterial({color:c,emissive:e||0});
+const L=(c,e)=>propMat({color:c,emissive:e||0});
 for(let a=0;a<8;a++){
 const st=new THREE.Mesh(new THREE.BoxGeometry(0.42,0.34,0.42),L(a&1?0x6a6a66:0x55554f));
 st.position.set(Math.cos(a*0.785)*1.05,0.17,Math.sin(a*0.785)*1.05);
@@ -65628,7 +65489,7 @@ function(type,pk){
 if(type!=="nest")return f.apply(this,arguments);
 const key=type+"|"+pk;
 if(OW_GEO[key])return OW_GEO[key];
-const[A,D,E]=OW_MPAL[pk]||OW_MPAL.pass,
+const[A,D,E]=mobPal(OW_MPAL[pk]||OW_MPAL.pass),
 W=0xe8e0cc;
 const body=new Part(),
 L=new Part(),
@@ -76131,9 +75992,9 @@ return f.apply(this,arguments);
 function owGsMug(){
 if(OWGS.mug)return OWGS.mug;
 const g=new THREE.Group(),
-body=new THREE.Mesh(new THREE.BoxGeometry(0.16,0.2,0.16),new THREE.MeshLambertMaterial({color:0xd99a2a})),
-head=new THREE.Mesh(new THREE.BoxGeometry(0.17,0.05,0.17),new THREE.MeshLambertMaterial({color:0xf6f0e0})),
-handle=new THREE.Mesh(new THREE.BoxGeometry(0.04,0.12,0.08),new THREE.MeshLambertMaterial({color:0xc8c0a8}));
+body=new THREE.Mesh(new THREE.BoxGeometry(0.16,0.2,0.16),propMat({color:0xd99a2a})),
+head=new THREE.Mesh(new THREE.BoxGeometry(0.17,0.05,0.17),propMat({color:0xf6f0e0})),
+handle=new THREE.Mesh(new THREE.BoxGeometry(0.04,0.12,0.08),propMat({color:0xc8c0a8}));
 head.position.y=0.12;
 handle.position.set(0.11,0,0);
 g.add(body,head,handle);
@@ -80302,13 +80163,13 @@ const parts=[
 ];
 const pos=[],
 nor=[],
-col=[],
+col=[],uvs=[],
 c=new THREE.Color();
 for(const[x,y,z,w,h,d,hex]of parts){
 const g=new THREE.BoxGeometry(w,h,d).toNonIndexed();
 g.translate(x,y,z);
 const P=g.attributes.position.array,
-N=g.attributes.normal.array;
+N=g.attributes.normal.array;uvs.push(...g.attributes.uv.array);
 c.setHex(hex);
 for(let i=0;i<P.length;i+=3){
 pos.push(P[i],P[i+1],P[i+2]);
@@ -80322,11 +80183,11 @@ const G=new THREE.BufferGeometry();
 G.setAttribute("position",new THREE.Float32BufferAttribute(pos,3));
 G.setAttribute("normal",new THREE.Float32BufferAttribute(nor,3));
 G.setAttribute("color",new THREE.Float32BufferAttribute(col,3));
-G.computeBoundingSphere();
+G.setAttribute("uv",new THREE.Float32BufferAttribute(uvs,2));G.computeBoundingSphere();
 return(OWAR.geo=G);
 }
 function owarMake(u){
-const mat=new THREE.MeshLambertMaterial({vertexColors:true,emissive:0x000000}),
+const mat=propMat({vertexColors:true,emissive:0x000000}),
 g=new THREE.Group(),
 plates=[];
 for(let i=0;i<OWAR.n;i++){
@@ -81372,7 +81233,7 @@ OW_ICON.nug=["........","...##...","..####..",".######.","########",".######.","
 const OWJ5={ nug:[], man:null, crate:null };
 function owj5Mesh(k){
 const g=new THREE.Group(),
-L=(c,e)=>new THREE.MeshLambertMaterial({color:c,emissive:e||0}),
+L=(c,e)=>propMat({color:c,emissive:e||0}),
 B=(w,h,d,x,y,z,m)=>{const b=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);b.position.set(x,y,z);b.castShadow=true;g.add(b);return b;};
 if(k==="man"){
 const shirt=L(0x9a4a32),skin=L(0xd8a27a),dark=L(0x3a3028),hat=L(0x6a4a2a),pack=L(0x7a6a4a);
@@ -81749,7 +81610,7 @@ const OWJ6={meshes:{}};
 function owj6Mesh(key,k){
 if(OWJ6.meshes[key])return OWJ6.meshes[key];
 const g=new THREE.Group(),
-L=(c,e)=>new THREE.MeshLambertMaterial({color:c,emissive:e||0}),
+L=(c,e)=>propMat({color:c,emissive:e||0}),
 B=(w,h,d,x,y,z,m)=>{const b=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);b.position.set(x,y,z);b.castShadow=true;g.add(b);return b;};
 if(k==="totem"){
 const w=L(0x4a3424),w2=L(0x6a4a2e),eye=L(0xff4a2a,0xff2a10),bone=L(0xe6dcc0);
@@ -82532,6 +82393,179 @@ return f.apply(this,arguments);
 })(flashLight);
 updateBits=((f)=>function(dt){const r=f.apply(this,arguments);fbTick(dt);return r;})(updateBits);
 clearBits=((f)=>function(){const r=f.apply(this,arguments);if(FB.m){FB.d.fill(0);FB.n=0;FB.m.count=0;}return r;})(clearBits);
+// ================= v262: every model in the block style =================
+// One set of materials for everything that is built: team paint, dark frame, bright steel, tan leather, glass.
+const PNT={F:0x39424c,F2:0x4a545f,L:0xb4bec8,T:0xb9824a,TD:0x8f6236,GL:0x9fe6f4,LT:0xfff1b0,RD:0xe0432f,YL:0xf4bd3a,W:0xf6efd8,WD:0xa9692f};
+function teamPaint(t){return t===2?[0x3f82c4,0x86c0ee,0x28507e]:ARMOR[t]||[0x3f82c4,0x86c0ee,0x28507e];}
+// a plain colored material for props made of boxes: each side of the box is one whole block face
+function propMat(o){
+const c=o.color===undefined?0xffffff:o.color,m=new THREE.MeshPhongMaterial(Object.assign({},GLOSS,o));
+if(!BLOCKTEX)return m;
+const r=(c>>16)&255,g=(c>>8)&255,b=c&255,wood=r>g&&g>b&&r-b>34&&r<0xb0;
+glossify(m,false,0.5,0.05,wood?2:0,wood?BTILE.planks:BTILE.cube);
+m.defines.BT_UV=1;
+return m;
+}
+const PROPG={};
+function propGeo(key,k,make){
+let g=PROPG[key];
+if(!g){const p=new Part(k);make(p);g=PROPG[key]=partGeo(p,0.04);}
+return g;
+}
+function propMesh(key,unit,k,make){return geoMesh(propGeo(key,k,make),unit);}
+function propAmmo(type,col){
+return propMesh("ammo"+type,0.05,1,(p)=>{
+const P=PNT,rk=type==="rockets",hv=type==="heavy",sh=type==="shells";
+p.fill(-4,-2,-3,4,1,3,0x71874f);p.fill(-4,-2,-3,4,-1,3,0x52663a);
+for(const x of[-4,3])p.fill(x,-2,-3,x+1,2,3,P.F2);
+p.paint((x,y,z)=>(z===-3||z===2)&&y===0&&x>=-3&&x<3,col);
+p.fill(-1,-1,-4,1,1,-3,P.YL);
+if(rk){for(const x of[-3,0]){p.fill(x,1,-2,x+3,2,2,P.F);p.fill(x+1,1,-2,x+2,4,2,P.RD);p.fill(x+1,4,-1,x+2,5,1,P.L);}}
+else for(let x=-3;x<3;x+=2)for(let z=-2;z<2;z+=2){
+p.fill(x,1,z,x+(hv||sh?2:1),sh?3:hv?3:2,z+(hv||sh?2:1),sh?P.RD:P.YL);
+p.fill(x,sh?3:hv?3:2,z,x+(hv||sh?1:1),sh?4:hv?5:3,z+1,sh?P.YL:0xd07a3a);
+}
+});
+}
+function propMed(){
+return propMesh("med",0.05,1,(p)=>{
+const P=PNT;
+p.fill(-5,-3,-3,5,3,4,P.W);
+p.paint((x,y,z)=>y===-3||y===0,0xd9cfb4);
+p.paint((x,y,z)=>(x===-5||x===4)&&(z===-3||z===3),P.L);
+for(const z of[-4]){p.fill(-1,-3,z,1,3,z+1,P.RD);p.fill(-3,-1,z,3,1,z+1,P.RD);}
+p.fill(-1,3,-2,1,4,3,P.RD);p.fill(-3,3,0,3,4,2,P.RD);
+p.fill(-3,-1,4,3,0,5,P.F2);p.fill(-3,0,4,-2,1,5,P.F2);p.fill(2,0,4,3,1,5,P.F2);
+});
+}
+function propBottle(D,flask){
+return propMesh("pot"+D.liq+(flask?1:0),0.042,1,(p)=>{
+const G=0xd6f3fb,hi=0xffffff,L=D.liq,lt=new THREE.Color(L).lerp(new THREE.Color(0xffffff),0.35).getHex();
+if(flask){
+p.rbox(-4,-4,-4,4,4,4,L);p.paint((x,y,z)=>y>=2,G);p.paint((x,y,z)=>y===1,lt);
+p.paint((x,y,z)=>z===-4&&x===-3&&y>=-1&&y<3,hi);p.paint((x,y,z)=>z===3&&x===2&&y>=-1&&y<3,hi);
+p.fill(-1,4,-1,1,6,1,G);
+}else{
+p.rbox(-3,-4,-3,3,4,3,L);p.paint((x,y,z)=>y>=2,G);p.paint((x,y,z)=>y===1,lt);
+p.fill(-2,-2,-4,2,1,-3,PNT.W);p.fill(-2,-2,3,2,1,4,PNT.W);p.paint((x,y,z)=>x===-3&&z===-2&&y>-2,hi);
+p.fill(-2,4,-2,2,5,2,G);p.fill(-1,5,-1,1,7,1,G);
+}
+p.fill(-1,flask?6:7,-1,1,flask?8:9,1,PNT.T);
+});
+}
+function propDynamite(){
+return propMesh("dyn",0.06,1,(p)=>{
+const P=PNT;
+for(const[x,z]of[[-3,-1],[0,-1],[-2,2]]){p.fill(x,0,z,x+3,10,z+3,P.RD);p.fill(x,10,z,x+3,11,z+3,0xb8301f);p.fill(x+1,11,z+1,x+2,12,z+2,P.W);}
+p.paint((x,y,z)=>y===5||y===6,P.F);
+p.fill(-2,3,-4,3,8,-1,P.F2);p.fill(-1,5,-5,2,7,-4,0x6dff7a);p.fill(-1,4,-5,0,5,-4,P.YL);
+p.fill(0,12,0,1,15,1,P.T);p.fill(1,14,0,2,16,1,P.T);p.fill(1,16,0,2,17,1,P.YL);
+});
+}
+function propKeg(){
+return propMesh("keg",0.09,1,(p)=>{
+for(let y=-5;y<5;y++){const r=4.2+(Math.abs(y+0.5)<3?0.8:0);for(let x=-6;x<6;x++)for(let z=-6;z<6;z++)if(Math.hypot(x+0.5,z+0.5)<r)p.set(x,y,z,(x+z)&1?0xa9692f:0x97592a);}
+p.paint((x,y,z)=>y===-4||y===3,PNT.F2);p.fill(-1,5,-1,1,6,1,PNT.F);p.fill(0,6,0,1,9,1,PNT.W);p.fill(0,9,0,1,10,1,PNT.YL);
+p.paint((x,y,z)=>z<-3&&Math.abs(x+0.5)<2&&Math.abs(y+0.5)<2,PNT.RD);
+});
+}
+function propEgg(){
+return propMesh("egg",0.09,1,(p)=>{p.ell(0,0,0,5,6.4,5,0xf2e6c4);p.paint((x,y,z)=>hash(x>>1,y>>1,z>>1)<0.2,0x5aa884);p.paint((x,y,z)=>y<-4,0xd9c99a);});
+}
+function chestParts(){
+const P=PNT,W=0xa9692f,WD=0x7f4a22,p=new Part(2),q=new Part(2);
+p.fill(-4,0,-3,4,4,3,W);p.paint((x,y,z)=>y===3||y===7,WD);p.fill(-4,0,-3,4,0.5,3,P.F2);
+p.paint((x,y,z)=>(x===-8||x===7)&&(z===-6||z===5),P.YL);p.paint((x,y,z)=>y===7&&(x===-8||x===7||z===-6||z===5),P.YL);
+for(const x of[-3,2]){p.fill(x,0,-3.5,x+1,4,-3,P.YL);p.fill(x,0,3,x+1,4,3.5,P.YL);}
+p.fill(-1,2,-4,1,4,-3,P.L);p.fill(-0.5,2.5,-4.5,0.5,3.5,-4,P.F);
+for(const s of[-4.5,4])p.fill(s,2,-1,s+0.5,2.5,1,P.F);
+q.fill(-4,0,-3,4,1.5,3,W);q.fill(-4,1.5,-2,4,2.5,2,0xbd7a3a);q.paint((x,y,z)=>y===0,WD);q.paint((x,y,z)=>y===0&&(x===-8||x===7||z===-6||z===5),P.YL);
+for(const x of[-3,2]){q.fill(x,0,-3.5,x+1,2,-3,P.YL);q.fill(x,0,3,x+1,2,3.5,P.YL);q.fill(x,1.5,-2.5,x+1,3,2.5,P.YL);}
+q.fill(-1,0,-4,1,1,-3,P.L);
+return[partGeo(p,0.06),partGeo(q,0.06)];
+}
+// ---- machines: same sizes and moving parts as before ----
+function wheelPart(r,hub){
+const w=new Part(),P=PNT;
+for(let y=-4;y<4;y++)for(let z=-4;z<4;z++){
+const d=Math.hypot(y+0.5,z+0.5);
+if(d>r)continue;
+const tread=Math.floor((Math.atan2(z+0.5,y+0.5)+3.2)*2.5)%2;
+for(let x=-2;x<2;x++){
+const face=x===-2||x===1;
+w.set(x,y,z,d<1&&face?hub:d<2.4&&face?P.L:d<2.4?P.F2:d>3.2&&tread?0x4d5660:0x333a42);
+}
+}
+return w;
+}
+function jeepParts(team){
+const[C,CL,CD]=teamPaint(team),P=PNT,b=new Part(2);
+b.fill(-4,2,-8,4,4,8,C);b.fill(-4,1.5,-7.5,4,2,7.5,P.F);
+b.paint((x,y,z)=>y===4,CD);b.paint((x,y,z)=>y===6,P.W);
+b.fill(-4,4,-3,4,5,8,C);b.fill(-4,5,-3,-3,6,8,C);b.fill(3,5,-3,4,6,8,C);b.fill(-4,5,7,4,6,8,C);
+b.fill(-4,4,-8,4,6,-3,CL);b.fill(-3.5,6,-7.5,3.5,6.5,-3,CL);b.paint((x,y,z)=>y>=11&&z<-6&&(x===-1||x===0),P.W);
+b.paint((x,y,z)=>y===12&&z>=-13&&z<-8&&(x===-5||x===-4||x===3||x===4)&&(z&1)===0,P.F);
+for(const s of[-1,1])for(const z of[-7.5,3]){const x0=s<0?-6:4;b.fill(x0,4.5,z,x0+2,5,z+5,CD);b.fill(x0,4,z,x0+2,4.5,z+0.5,CD);b.fill(x0,4,z+4.5,x0+2,4.5,z+5,CD);}
+for(const s of[-1,1])b.fill(s<0?-5.5:4,2,-2.5,s<0?-4:5.5,2.5,3,P.F2);
+b.fill(-4,2.5,-8.5,4,5.5,-8,P.F);b.paint((x,y,z)=>z===-17&&(x&1)===0&&x>-5&&x<4&&y>=6&&y<10,P.L);
+for(const x of[-3.5,2]){b.fill(x,3.5,-9,x+1.5,5,-8.5,P.L);b.fill(x+0.5,4,-9.5,x+1,4.5,-9,P.LT);b.paint((a,y,z)=>z===-18&&a>=x*2&&a<(x+1.5)*2&&y>=7&&y<10,P.LT);}
+b.fill(-4.5,2,-9.5,4.5,3,-8.5,P.L);b.fill(-1,2,-10,1,3,-9.5,P.RD);
+b.fill(-4,6,-3,4,9,-2.5,P.GL);b.fill(-4,6,-3,-3.5,9.5,-2,P.F);b.fill(3.5,6,-3,4,9.5,-2,P.F);b.fill(-4,9,-3,4,9.5,-2,P.F);b.fill(-0.5,6,-3,0.5,9,-2.5,P.F);
+for(const x of[-3,1]){b.fill(x,5,0,x+2,6,2.5,P.T);b.fill(x,5,2,x+2,8,2.5,P.T);b.fill(x+0.5,8,2,x+1.5,8.5,2.5,P.TD);}
+b.fill(-2.5,6.5,-1.5,-1.5,7.5,-1,P.F);
+for(const x of[-4,3.5])b.fill(x,6,4,x+0.5,11,4.5,P.L);b.fill(-4,10.5,4,4,11,4.5,P.L);for(const x of[-3,-1,1,2.5])b.fill(x,11,4,x+0.5,11.5,4.5,P.LT);
+b.fill(-1.5,4,8,1.5,7,9,0x333a42);b.fill(-0.5,5,9,0.5,6,9.5,P.L);
+b.fill(2,3.5,8,3.5,6,8.5,P.RD);b.fill(-3.5,3,8,-2.5,3.5,8.5,P.RD);b.fill(-3.5,5,5,-1.5,6.5,7,P.WD);
+const gun=new Part(2);
+gun.fill(-1,0,-2,1,2,3,P.F2);gun.fill(0,1,-12,1,2,-2,P.F);gun.fill(-0.5,0.5,-12.5,1.5,2.5,-11,P.L);gun.fill(-1,-3,0,1,0,1,P.L);gun.fill(-1.5,0,-1,-1,1.5,2,P.YL);gun.fill(-1,2,1,1,2.5,3,CL);
+return{b:partGeo(b,0.03),gun:partGeo(gun,0.03),wheel:partGeo(wheelPart(4.4,C),0.03)};
+}
+function tankParts(team){
+const[C,CL,CD]=teamPaint(team),P=PNT,b=new Part(2);
+b.fill(-7,2,-12,7,6,12,C);b.fill(-6,6,-11,6,7,11,CL);b.fill(-7,3,-13,7,5,-12,CL);
+b.paint((x,y,z)=>z<=-23&&y>=8&&((x+40)%4)<2&&y<13,CD);
+b.fill(-9,0.5,-13,-7,5,13,P.F);b.fill(7,0.5,-13,9,5,13,P.F);b.fill(-9,0,-12,-7,0.5,12,P.F);b.fill(7,0,-12,9,0.5,12,P.F);
+b.paint((x,y,z)=>(x<-14||x>=14)&&(y===0||y===9)&&((z+26)&3)<2,P.F2);
+b.paint((x,y,z)=>(z===-26||z===25)&&(x<-14||x>=14)&&(y&1)===0,P.F2);
+for(const zc of[-20,-10,0,10,20])b.paint((x,y,z)=>(x===-18||x===17)&&Math.hypot(y-4,z+0.5-zc)<4.3,P.L);
+for(const zc of[-20,-10,0,10,20])b.paint((x,y,z)=>(x===-18||x===17)&&Math.hypot(y-4,z+0.5-zc)<1.9,CD);
+b.fill(-9.5,5,-13,-7,6,13,CL);b.fill(7,5,-13,9.5,6,13,CL);b.paint((x,y,z)=>(x===-19||x===18)&&((z+40)%8)===0,CD);
+b.paint((x,y,z)=>y===13&&Math.abs(x+0.5)<11&&z>6&&(z&1)===0,CD);
+b.fill(-5,6,10,5,8,12,P.F2);b.fill(-2,7,12,-0.5,9,13,P.L);b.fill(1,7,12,2.5,9,13,P.L);
+b.fill(-8.5,6,5,-7,8,9,P.WD);b.fill(7,6,3,8.5,7.5,9,0x71874f);
+for(const x of[-6,4]){b.fill(x,3.5,-14,x+2,5.5,-13,P.L);b.fill(x+0.5,4,-14.5,x+1.5,5,-14,P.LT);}
+b.fill(-3,5,-13.5,3,6,-13,P.F);
+const tur=new Part(2);
+tur.fill(-5,0,-5,5,4,6,C);tur.fill(-4.5,0,-6,4.5,3.5,-5,CL);tur.fill(-4,4,-4,4,5,5,CL);
+tur.paint((x,y,z)=>y===3,P.W);tur.paint((x,y,z)=>y===0,CD);
+tur.fill(-2.5,5,0,1.5,6,4,CD);tur.fill(-1.5,6,1,0.5,6.5,3,P.L);tur.fill(2,5,-3,3.5,6.5,-1.5,P.F);tur.fill(2.5,5.5,-3.5,3,6,-3,P.GL);
+tur.fill(3,5,3,3.5,12,3.5,P.F);tur.fill(3,11,3.5,3.5,12,6,CL);
+tur.fill(-5,0,6,5,3,8,P.F2);tur.fill(-4,3,6,-1,4.5,8,P.WD);tur.fill(1,3,6,4,4,8,0x71874f);
+tur.fill(-6,1,-3,-5,3,2,P.F2);tur.fill(5,1,-3,6,3,2,P.F2);
+const bar=new Part(2);
+bar.fill(-1,-1,-18,1,1,0,P.F2);bar.fill(-1.5,-1.5,-3,1.5,1.5,0,C);bar.fill(-1.5,-1.5,-10,1.5,1.5,-8,P.L);bar.fill(-2,-2,-19,2,2,-15.5,P.F);bar.paint((x,y,z)=>z===-34||z===-36,P.YL);bar.paint((x,y,z)=>z===-38&&x>=-2&&x<2&&y>=-2&&y<2,0x111417);
+return{b:partGeo(b,0.03),tur:partGeo(tur,0.03),bar:partGeo(bar,0.03)};
+}
+function atvParts(team){
+const[C,CL,CD]=teamPaint(team),P=PNT,b=new Part();
+b.fill(-4,3,-7,5,6,8,P.F2);b.fill(-2,2,-6,3,3,7,P.F);
+for(const z of[-8,4]){b.fill(-7,5,z,8,6,z+5,CD);b.fill(-6,6,z,7,7,z+5,C);b.paint((x,y,a)=>y===6&&a>=z&&a<z+5&&(x===0||x===1),P.W);}
+b.fill(-2,6,-7,3,8,-2,CL);
+b.fill(-3,7,-1,4,9,6,P.T);b.fill(-3,9,4,4,10,6,P.T);b.paint((x,y,z)=>y===8&&z===2,P.TD);
+b.fill(0,8,-5,1,11,-4,P.L);b.fill(-5,11,-5,6,12,-4,P.F);b.fill(-6,11,-5,-4,12,-4,P.RD);b.fill(5,11,-5,7,12,-4,P.RD);
+for(const x of[-3,2]){b.fill(x,5,-9,x+2,7,-8,P.L);b.fill(x,5,-10,x+2,6,-9,P.LT);}
+b.fill(-3,3,-9,4,4,-8,P.L);
+b.fill(-4,10,6,5,11,7,P.L);b.fill(-4,8,9,5,9,10,P.L);for(const x of[-4,4])b.fill(x,7,8,x+1,9,9,P.L);
+b.fill(-3,5,9,-1,6,10,P.RD);b.fill(2,5,9,4,6,10,P.RD);
+return{b:partGeo(b,0.03),wheel:partGeo(wheelPart(4.3,C),0.03)};
+}
+// monsters keep their colors but never sink into black
+const MOBC={};
+function mobPal(P){
+const up=(h,lo,sat)=>{const c=new THREE.Color(h),o={};c.getHSL(o);return c.setHSL(o.h,Math.min(1,o.s*sat+(o.s>0.04?0.05:0)),Math.max(lo,o.l)).getHex();};
+const k=P.join();
+return MOBC[k]||(MOBC[k]=[up(P[0],0.46,1.3),up(P[1],0.29,1.2),P[2]]);
+}
 // ================= v255: polish =================
 // sounds are not queued while the browser has the game's audio paused (they would pile up and never play)
 sfx=((f)=>function(){try{if(AC&&AC.state!=="running"){if(AC.state==="suspended"&&performance.now()-(sfx.rT||0)>1000){sfx.rT=performance.now();AC.resume().catch(()=>{});}return;}}catch(_){}return f.apply(this,arguments);})(sfx);
