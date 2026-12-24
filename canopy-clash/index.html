@@ -35331,23 +35331,24 @@ BOXG,
 glossify(new THREE.MeshPhongMaterial(Object.assign({color:0xffffff},GLOSS)),false,0.5,0.05,0),
 PMAX,
 );
-const pdata=[];
+// (v255) the flying bits live in flat number arrays: moving thousands of them makes no garbage
+const BP=new Float32Array(PMAX*3),
+BV=new Float32Array(PMAX*3),
+BL=new Float32Array(PMAX),
+BM=new Float32Array(PMAX),
+BS=new Float32Array(PMAX),
+BAX=new Float32Array(PMAX),
+BAY=new Float32Array(PMAX),
+BSP=new Float32Array(PMAX),
+BG=new Float32Array(PMAX),
+BF=new Uint8Array(PMAX),
+BC=new Uint32Array(PMAX);
+// flags: 1 bounce, 2 fade, 4 at rest, 8 needs its matrix written
 for(let i=0;i<PMAX;i++){
-pdata.push({
-life:0,
-max:1,
-p:new V3(),
-v:new V3(),
-s:1,
-bounce:false,
-fade:false,
-ax:0,
-ay:0,
-spin:0,
-col:0xffffff,
-rest:false,
-md:true,
-});
+BM[i]=1;
+BS[i]=1;
+BC[i]=0xffffff;
+BF[i]=8;
 bits.setColorAt(i,_c.setHex(0xffffff));
 }
 bits.count=0;
@@ -35366,22 +35367,29 @@ bits.count=NB;
 i=pIdx;
 pIdx=(pIdx+1)%PMAX;
 }
-const d=pdata[i];
-d.p.copy(pos);
-d.v.copy(vel);
-d.life=d.max=life;
-d.s=size;
-d.bounce=bounce;
-d.fade=fade;
-d.g=grav===undefined?18:grav;
-d.ax=R()*3;
-d.ay=R()*3;
-d.spin=(R()-0.5)*14;
-d.col=hex;
-d.rest=false;
-d.md=true;
+const j=i*3;
+BP[j]=pos.x;
+BP[j+1]=pos.y;
+BP[j+2]=pos.z;
+BV[j]=vel.x;
+BV[j+1]=vel.y;
+BV[j+2]=vel.z;
+BL[i]=BM[i]=life;
+BS[i]=size;
+BG[i]=grav===undefined?18:grav;
+BAX[i]=R()*3;
+BAY[i]=R()*3;
+BSP[i]=(R()-0.5)*14;
+BC[i]=hex;
+BF[i]=(bounce?1:0)|(fade?2:0)|8;
 bits.setColorAt(i,_c.setHex(hex));
 bitsColDirty=true;
+}
+function bitsMove(a,b){
+const ja=a*3,jb=b*3;
+BP[ja]=BP[jb];BP[ja+1]=BP[jb+1];BP[ja+2]=BP[jb+2];
+BV[ja]=BV[jb];BV[ja+1]=BV[jb+1];BV[ja+2]=BV[jb+2];
+BL[a]=BL[b];BM[a]=BM[b];BS[a]=BS[b];BAX[a]=BAX[b];BAY[a]=BAY[b];BSP[a]=BSP[b];BG[a]=BG[b];BC[a]=BC[b];BF[a]=BF[b]|8;
 }
 const _bv=new V3();
 function burst(pos,color,n,speed,life,size,bounce){
@@ -35422,50 +35430,57 @@ hi= -1;
 const stag=NB>1400?Math.ceil(NB/1400):1;
 bitF=(bitF+1)%1024;
 for(let i=NB-1;i>=0;i--){
-let d=pdata[i],
-moved=false;
-if(d.life<=0||(d.life-=dt)<=0){
-d.life=0;
+let moved=false;
+if(BL[i]<=0||(BL[i]-=dt)<=0){
+BL[i]=0;
 const L= --NB;
 if(i!==L){
-pdata[i]=pdata[L];
-pdata[L]=d;
-d=pdata[i];
-d.md=true;
+// the last one takes this place
+bitsMove(i,L);
+BL[L]=0;
 moved=true;
-bits.setColorAt(i,_c.setHex(d.col));
+bits.setColorAt(i,_c.setHex(BC[i]));
 bitsColDirty=true;
 }else continue;
 }
-let sp=1;
-if(!d.rest&& !moved){
-d.v.y-=d.g*dt;
-d.p.addScaledVector(d.v,dt);
-if(d.bounce&&(stag===1||(i+bitF)%stag===0)){
-const g=groundAt(d.p.x,d.p.z,d.p.y+0.5)+d.s*0.5;
-if(d.p.y<g){
-d.p.y=g;
-if(d.v.y<0)d.v.y*= -0.3;
-d.v.x*=0.72;
-d.v.z*=0.72;
-d.spin*=0.6;
-if(d.v.lengthSq()<0.04)d.rest=true;
+const j=i*3;
+let sp=1,
+f=BF[i];
+if(!(f&4)&& !moved){
+BV[j+1]-=BG[i]*dt;
+BP[j]+=BV[j]*dt;
+BP[j+1]+=BV[j+1]*dt;
+BP[j+2]+=BV[j+2]*dt;
+if(f&1&&(stag===1||(i+bitF)%stag===0)){
+const gy=groundAt(BP[j],BP[j+2],BP[j+1]+0.5)+BS[i]*0.5;
+if(BP[j+1]<gy){
+BP[j+1]=gy;
+if(BV[j+1]<0)BV[j+1]*= -0.3;
+BV[j]*=0.72;
+BV[j+2]*=0.72;
+BSP[i]*=0.6;
+// at a low frame rate gravity alone bounces it more than that every frame, so allow for it
+const vy=Math.abs(BV[j+1])<BG[i]*dt*0.35?0:BV[j+1];
+if(BV[j]*BV[j]+vy*vy+BV[j+2]*BV[j+2]<0.04)f|=4;
 }
-sp=Math.min(1,d.v.length()/3);
+sp=Math.min(1,Math.sqrt(BV[j]*BV[j]+BV[j+1]*BV[j+1]+BV[j+2]*BV[j+2])/3);
 }
-d.ax+=d.spin*dt*sp;
-d.ay+=d.spin*0.7*dt*sp;
-d.md=true;
+BAX[i]+=BSP[i]*dt*sp;
+BAY[i]+=BSP[i]*0.7*dt*sp;
+f|=8;
 }
-const k=d.fade?Math.min(1,d.life/0.7):Math.max(0,d.life/d.max);
-if(!d.md&&k>=1)continue;
-const s=d.s*Math.max(0,k);
-dummy.position.copy(d.p);
-dummy.rotation.set(d.ax,d.ay,0);
+const k=f&2?Math.min(1,BL[i]/0.7):Math.max(0,BL[i]/BM[i]);
+if(!(f&8)&&k>=1){
+BF[i]=f;
+continue;
+}
+const s=BS[i]*Math.max(0,k);
+dummy.position.set(BP[j],BP[j+1],BP[j+2]);
+dummy.rotation.set(BAX[i],BAY[i],0);
 dummy.scale.set(s,s,s);
 dummy.updateMatrix();
 bits.setMatrixAt(i,dummy.matrix);
-d.md=false;
+BF[i]=f&~8;
 if(i<lo)lo=i;
 if(i>hi)hi=i;
 }
@@ -46422,14 +46437,14 @@ dmgEl.innerHTML=html;
 }
 function updateHUD(dt){
 const P=player;
-if(!RNDS()){
+if(!RNDS()&& !LMS()){
 for(let t=0;t<2;t++){
 setText($("tk"+t),"tk"+t,String(teamKills(t)));
 setHTML($("pips"+t),"p"+t,"KILLS");
 }
 setText($("scoreTxt"),"sc",`FLAG ${fmtHold(flagTime(0))} : ${fmtHold(flagTime(1))}`);
 }
-if(!RNDS()){
+if(!RNDS()&& !LMS()){
 const left=overtime?Math.max(0,TIME_LIMIT+OT_LIMIT-time):Math.max(0,TIME_LIMIT-time);
 const m=Math.floor(left/60),
 sec=Math.floor(left%60);
@@ -47212,7 +47227,7 @@ return!!(q&&(q.pressed||q.value>0.3));
 :[];
 }
 function clearBits(){
-for(const d of pdata)d.life=0;
+BL.fill(0);
 NB=0;
 bits.count=0;
 for(const t of tracers){
@@ -81520,7 +81535,9 @@ if(pts.length>=3)break;
 if(pts.some((o)=>Math.hypot(o.x-q.x,o.z-q.z)<35))continue;
 pts.push({x:q.x,y:q.y,z:q.z,p:0,done:false});
 }
-if(pts.length<3)return null;
+// only where there is real high ground to climb
+const mid=cand.length?cand[cand.length>>1].y:0;
+if(pts.length<3||pts[0].y<mid+3||pts[2].y<mid+2)return null;
 return{kind:"lookout",home:z,reg:z,pts,pay:R5(210*k),title:"High ground",
 text:["Climb the three highest points around here","Stand at the top a moment and look out"]};
 },
@@ -81682,6 +81699,10 @@ if(OWQ.maps>m0||(OWS.job&&OWS.job!==j0&&OWS.job.giver==="a map"))OWS.mapAt=OWS.c
 if(OWQ.maps>1)OWQ.maps=1;
 return r;
 })(openChest);
+// ================= v255: polish =================
+// sounds are not queued while the browser has the game's audio paused (they would pile up and never play)
+sfx=((f)=>function(){try{if(AC&&AC.state!=="running"){if(AC.state==="suspended"&&performance.now()-(sfx.rT||0)>1000){sfx.rT=performance.now();AC.resume().catch(()=>{});}return;}}catch(_){}return f.apply(this,arguments);})(sfx);
+
 })();
 </script>
 </body>
