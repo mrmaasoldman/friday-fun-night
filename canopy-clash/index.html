@@ -19220,7 +19220,7 @@ col:"#e9c46a",
 {n:"Grenade Party",d:"six grenades and a pistol",w:[7,4],gren:6,res:{light:36},col:"#b8ff4a"},
 {n:"Classic",d:"shotgun and pistol",w:[3,4],res:{light:36,shells:18},col:"#c06bff"},
 ];
-const DUEL_BACK={n:"Back in",d:"a pistol and nothing else",w:[4],res:{light:48},col:"#c06bff"};
+const DUEL_BACK={n:"Back in",d:"a hand cannon and nothing else",w:[6],res:{heavy:24},col:"#c06bff"};
 function platPut(P,x,y,z,c,m){
 wput(x,y,z,c,m);
 P.cells.push([x,y,z,c+(m===undefined?2:m)*MAT_SHIFT]);
@@ -19372,7 +19372,7 @@ u.chanceT=time+3;
 if(u.isPlayer)
 withU(u,()=>{
 banner(
-'Second chance!<br><small style="font-family:var(--hud);font-size:15px">Win a 1-on-1 duel in the sky and you drop back in · with only a pistol</small>',
+'Second chance!<br><small style="font-family:var(--hud);font-size:15px">Win a 1-on-1 duel in the sky and you drop back in with only a hand cannon</small>',
 "#c06bff",
 );
 bannerT=3;
@@ -19625,7 +19625,7 @@ if(time-u.chanceT>30)
 dropBackIn(
 u,
 70,
-'Nobody came to duel you<br><small style="font-family:var(--hud);font-size:15px">Free return with a pistol · glide down</small>',
+'Nobody came to duel you<br><small style="font-family:var(--hud);font-size:15px">Free return with a hand cannon, glide down</small>',
 );
 }
 }
